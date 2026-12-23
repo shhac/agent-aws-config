@@ -14,8 +14,24 @@ wrong with it, and change it in one step.
   needs `--apply`, which takes a backup.
 - **Secrets are never printed**, in any output format.
 
-> **Status:** design stage. The commands below are specified in
-> [`design-docs/agent-aws-config-cli.md`](./design-docs/agent-aws-config-cli.md) and not built yet.
+## Install
+
+```bash
+brew install shhac/tap/agent-aws-config
+```
+
+Or take a binary from the
+[releases](https://github.com/shhac/agent-aws-config/releases), or build it with
+Go 1.26+ and `make build`.
+
+## Quick start
+
+```bash
+agent-aws-config grid                    # what you have
+agent-aws-config doctor                  # what's wrong with it
+agent-aws-config doctor --fix            # preview the safe fixes
+agent-aws-config doctor --fix --apply    # make them
+```
 
 ## Commands
 
@@ -31,6 +47,26 @@ wrong with it, and change it in one step.
 | `agent-aws-config login replace <login>` | Move a login and its dependents to a new MFA device |
 | `agent-aws-config keys import <login>` | Move plaintext keys into `aws-vault` |
 | `agent-aws-config accounts` | List account names, or set one |
+
+Commands that change something preview it first. Add `--apply` to go ahead.
+
+[`design-docs/agent-aws-config-cli.md`](./design-docs/agent-aws-config-cli.md) has
+an example of every command's output, and the reasons behind the design.
+
+## Output
+
+At a terminal you get tables and diffs. Piped or captured, you get JSON lines, with
+errors as `{"error", "fixable_by", "hint"}` on stderr. `--format table`, `json`,
+`jsonl` or `yaml` overrides either.
+
+## For AI agents
+
+[`skills/agent-aws-config`](./skills/agent-aws-config/SKILL.md) is a skill that
+gets an agent started. `agent-aws-config usage` prints a short reference.
+
+```bash
+npx skills add shhac/agent-skills --skill agent-aws-config --global
+```
 
 ## License
 

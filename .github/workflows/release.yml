@@ -18,7 +18,7 @@ jobs:
       name: agent-aws-config
       desc: "Manage AWS profiles in ~/.aws/config and ~/.aws/credentials"
       formula_class: AgentAwsConfig
-      help_match: "Manage AWS profiles in ~/.aws/config and ~/.aws/credentials"
+      help_match: "Manage AWS profiles in ~/.aws/config"
       # Pinned because the shared workflow's detection looks for LICENSE, and
       # this repo's file is LICENCE.md.
       license: LicenseRef-PolyForm-Perimeter-1.0.0

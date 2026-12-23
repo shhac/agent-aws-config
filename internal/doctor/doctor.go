@@ -227,9 +227,7 @@ func (c *checker) values() {
 
 func (c *checker) processes() {
 	c.group(Finding{Level: Warn, Check: "vault-recursion", Message: "credential_process starts itself without end if the aws-vault entry goes missing", Hint: "add AWS_CONFIG_FILE=/dev/null before aws-vault"},
-		func(p *profile.Profile) bool {
-			return profile.ParseCommand(p.Get(profile.CredentialProcess)).Recurses(p.Name)
-		})
+		func(p *profile.Profile) bool { return p.Process().Recurses() })
 }
 
 func (c *checker) idle() {

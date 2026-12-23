@@ -67,7 +67,7 @@ func forget(p *profile.Profile, name string) bool {
 			changed = section.Delete(profile.SourceProfile)
 		}
 		process, ok := section.Get(profile.CredentialProcess)
-		if ok && slices.Contains(profile.ParseCommand(process.Text()).Names(p.Name), name) {
+		if ok && slices.Contains(profile.ParseCommand(p.Name, process.Text()).Names(), name) {
 			changed = section.Delete(profile.CredentialProcess)
 		}
 	}

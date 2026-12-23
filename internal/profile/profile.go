@@ -213,6 +213,9 @@ func (p *Profile) Get(key string) string {
 	return v.Text()
 }
 
+// Process is the effective credential_process, or an empty command.
+func (p *Profile) Process() Command { return ParseCommand(p.Name, p.Get(CredentialProcess)) }
+
 // Has reports whether a setting is present in either file.
 func (p *Profile) Has(key string) bool {
 	_, ok := p.Lookup(key)
@@ -270,7 +273,7 @@ func (p *Profile) Source() Source {
 		return FromKeys
 	case p.Has(LoginSession):
 		return FromLogin
-	case p.Has(CredentialProcess) && ParseCommand(p.Get(CredentialProcess)).UsesVault():
+	case p.Process().UsesVault():
 		return FromVault
 	case p.Has(CredentialProcess):
 		return FromProcess

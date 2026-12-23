@@ -44,7 +44,7 @@ func Rename(files profile.Files, from, to string) (Plan, error) {
 func unclearMentions(set *profile.Set, name string) []string {
 	var notes []string
 	for _, p := range set.All() {
-		if profile.ParseCommand(p.Get(profile.CredentialProcess)).Mentions(name) {
+		if p.Process().Mentions(name) {
 			notes = append(notes, fmt.Sprintf("credential_process in %s mentions %s in a way this tool can't interpret, so check it", p.Name, name))
 		}
 	}
@@ -63,7 +63,7 @@ func redirect(p *profile.Profile, from, to string) bool {
 		if !ok {
 			continue
 		}
-		if renamed := profile.ParseCommand(process.Text()).Rename(p.Name, from, to); renamed != process.Text() {
+		if renamed := profile.ParseCommand(p.Name, process.Text()).Rename(from, to); renamed != process.Text() {
 			section.Set(profile.CredentialProcess, strings.ReplaceAll(renamed, "\n", " "))
 			changed = true
 		}

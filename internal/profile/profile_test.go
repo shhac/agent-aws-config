@@ -88,7 +88,7 @@ func TestRecursion(t *testing.T) {
 		"aws-vault export other":                                         false,
 		"aws configure export-credentials --profile p":                   false,
 	} {
-		if got := ParseCommand(command).Recurses("p"); got != want {
+		if got := ParseCommand("p", command).Recurses(); got != want {
 			t.Errorf("%q: got %v", command, got)
 		}
 	}

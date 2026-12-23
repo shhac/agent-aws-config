@@ -9,16 +9,19 @@ import (
 	"github.com/shhac/agent-aws-config/internal/shell"
 )
 
-// Command is a parsed credential_process.
+// Command is a parsed credential_process. owner is the profile it belongs to:
+// aws-vault naming its own profile, or told to ignore the config, is naming a
+// stored entry instead of a profile.
 type Command struct {
+	owner string
 	text  string
 	words []shell.Word
 }
 
 // ParseCommand reads a credential_process value.
-func ParseCommand(text string) Command {
+func ParseCommand(owner, text string) Command {
 	words, _ := shell.Split(text)
-	return Command{text: text, words: words}
+	return Command{owner: owner, text: text, words: words}
 }
 
 type reference struct {
@@ -101,28 +104,26 @@ func (c Command) ignoresConfig() bool {
 	return slices.ContainsFunc(c.words, func(w shell.Word) bool { return w.Text == "AWS_CONFIG_FILE=/dev/null" })
 }
 
-// Names lists the profiles the command refers to. owner is the profile the
-// command belongs to: aws-vault naming its own profile, or told to ignore the
-// config, is naming a stored entry instead.
-func (c Command) Names(owner string) []string {
+// Names lists the profiles the command refers to.
+func (c Command) Names() []string {
 	var out []string
 	for _, r := range c.references() {
-		if !c.namesVaultEntry(r, owner) {
+		if !c.namesVaultEntry(r) {
 			out = append(out, r.name())
 		}
 	}
 	return out
 }
 
-func (c Command) namesVaultEntry(r reference, owner string) bool {
-	return r.vault && (c.ignoresConfig() || r.name() == owner)
+func (c Command) namesVaultEntry(r reference) bool {
+	return r.vault && (c.ignoresConfig() || r.name() == c.owner)
 }
 
 // Rename returns the command with references to one profile pointing at another.
-func (c Command) Rename(owner, from, to string) string {
+func (c Command) Rename(from, to string) string {
 	var swaps []shell.Replacement
 	for _, r := range c.references() {
-		if r.name() == from && !c.namesVaultEntry(r, owner) {
+		if r.name() == from && !c.namesVaultEntry(r) {
 			swaps = append(swaps, shell.Replacement{Word: r.word, Text: r.prefix + shell.Quote(to)})
 		}
 	}
@@ -143,7 +144,7 @@ func (c Command) Mentions(name string) bool {
 // Recurses reports whether resolving the command could run it again without
 // end: aws-vault falls back to the profile's own credential_process when it has
 // no stored entry, and that is this command.
-func (c Command) Recurses(owner string) bool {
+func (c Command) Recurses() bool {
 	w, ok := c.vaultArgument()
-	return ok && w.Text == owner && !c.ignoresConfig()
+	return ok && w.Text == c.owner && !c.ignoresConfig()
 }

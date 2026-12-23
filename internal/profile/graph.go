@@ -55,7 +55,7 @@ func (p *Profile) uses(name string) bool {
 	case FromProfile:
 		return p.Login() == name
 	case FromVault, FromProcess:
-		return slices.Contains(ParseCommand(p.Get(CredentialProcess)).Names(p.Name), name)
+		return slices.Contains(p.Process().Names(), name)
 	}
 	return false
 }

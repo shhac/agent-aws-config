@@ -1,0 +1,17 @@
+.DS_Store
+.env
+.env.*
+
+# build
+dist
+release
+/agent-aws-config
+
+# local
+.cache
+.tmp
+.ai-cache
+
+# claude
+.claude/*.local.json
+CLAUDE.local.md

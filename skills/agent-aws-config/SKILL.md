@@ -87,8 +87,8 @@ If a profile "could not be found", run `doctor`. In `config` the header must be
 The order of profiles doesn't matter to `aws` or `aws-vault`. A login can come after
 the profiles that use it.
 
-`aws login` without `--profile` signs in as `default`, and then commands that forgot
-to name a profile start working. Suggest `aws login --profile <login>`.
+`aws login` signs in as `default` unless `--profile` or `AWS_PROFILE` is set, and
+then commands that forgot to name a profile start working. Suggest `aws login --profile <login>`.
 
 ## Making changes
 

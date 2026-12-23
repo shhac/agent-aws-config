@@ -411,7 +411,8 @@ Checked against AWS CLI v2 and `aws-vault` 7.19 using synthetic files:
 - **`web_identity_token_file` beats `source_profile`** when a role has both.
 - **A role can name its own profile as `source_profile` only if that profile holds
   access keys.** Otherwise the AWS CLI reports a loop.
-- **`aws login` writes to `[default]` unless given `--profile`.**
+- **`aws login` writes to `[default]`** unless `--profile` or `AWS_PROFILE` names
+  another profile.
 - **Indentation has meaning.** A line indented further than the setting above it
   is part of that setting, even if it looks like a section header.
 - **`region: eu-west-1` and `REGION = eu-west-1` both work.**

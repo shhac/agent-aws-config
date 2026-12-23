@@ -195,7 +195,7 @@ func TestNoCommandPrintsASecret(t *testing.T) {
 func TestPreviewsWriteNothing(t *testing.T) {
 	for _, args := range [][]string{
 		{"doctor", "--fix"}, {"rename", "acme", "other"}, {"rm", "acme", "--cascade"}, {"keys", "import", "acme"},
-		{"grid", "add", "--role", "ReadOnlyRole", "--accounts", "prod", "--login", "acme"},
+		{"grid", "add", "--role", "ReadOnlyRole", "--account", "prod", "--login", "acme"},
 		{"login", "replace", "acme", "--mfa-serial", "x"},
 	} {
 		s := newSandbox(t)
@@ -299,7 +299,7 @@ func TestAccountsName(t *testing.T) {
 	if text := s.mustRun("list", "--account", "production"); !strings.Contains(text, "acme-prod-backup") {
 		t.Errorf("got %s", text)
 	}
-	text := s.mustRun("grid", "add", "--role", "ReadOnlyRole", "--accounts", "production", "--login", "acme")
+	text := s.mustRun("grid", "add", "--role", "ReadOnlyRole", "--account", "production", "--login", "acme")
 	if !strings.Contains(text, "[profile acme-prod-ro]") {
 		t.Errorf("a chosen name should not change how profiles are named:\n%s", text)
 	}

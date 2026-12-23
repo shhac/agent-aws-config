@@ -82,7 +82,7 @@ func TestCompletion(t *testing.T) {
 		"list --credentials st":     "static-keys",
 		"list --format ":            "jsonl json yaml table",
 		"grid --role R":             "ReadOnlyRole",
-		"grid add --accounts dev,p": "dev,prod",
+		"grid add --account dev,p": "dev,prod",
 		"grid add --login ":         "acme acme-backup",
 		"rm acme --repoint acme-b":  "acme-backup",
 		"accounts name p":           "prod",

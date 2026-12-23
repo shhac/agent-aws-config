@@ -142,7 +142,7 @@ func (a *App) gridAddCommand() *cobra.Command {
 		Use:     "add",
 		Short:   "Add a role in one or more accounts",
 		Args:    cobra.NoArgs,
-		Example: "  agent-aws-config grid add --role ReadOnlyRole --accounts dev,prod --login acme",
+		Example: "  agent-aws-config grid add --role ReadOnlyRole --account dev,prod --login acme",
 		RunE: func(*cobra.Command, []string) error {
 			return a.change(apply, func(v view) (edit.Plan, error) {
 				return edit.AddRole(v.snapshot.Files(), v.chosen, request)
@@ -151,16 +151,16 @@ func (a *App) gridAddCommand() *cobra.Command {
 	}
 	flags := cmd.Flags()
 	flags.StringVar(&request.Role, "role", "", "Role to add")
-	flags.StringSliceVar(&request.Accounts, "accounts", nil, "Accounts to add it in, by name or ID (comma-separated)")
+	flags.StringSliceVar(&request.Accounts, "account", nil, "Accounts to add it in, by name or ID (comma-separated)")
 	flags.StringVar(&request.Login, "login", "", "Profile to get credentials from")
 	flags.StringVar(&request.Name, "name", "", "Pattern for new names, using {account}, {role} and {login}")
 	flags.StringVar(&request.Region, "region", "", "Region (default: the one similar profiles use)")
 	addApplyFlag(cmd, &apply)
 	a.completeFlag(cmd, "role", byRole)
-	a.completeFlag(cmd, "accounts", byAccount)
+	a.completeFlag(cmd, "account", byAccount)
 	a.completeFlag(cmd, "login", byLogin)
 	a.completeFlag(cmd, "region", byRegion)
-	for _, name := range []string{"role", "accounts", "login"} {
+	for _, name := range []string{"role", "account", "login"} {
 		_ = cmd.MarkFlagRequired(name)
 	}
 	return cmd

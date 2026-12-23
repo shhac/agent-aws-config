@@ -149,7 +149,7 @@ profile in the chosen account therefore stays visible as a gap.
 ### `grid add`
 
 ```
-$ agent-aws-config grid add --role ReadOnlyRole --accounts prod --login acme --format table
+$ agent-aws-config grid add --role ReadOnlyRole --account prod --login acme --format table
 ~/.aws/config
 + [profile acme-prod-ro]
 + region = eu-west-1

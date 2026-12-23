@@ -73,7 +73,7 @@ Each of these previews. Add `--apply` once the person agrees.
 
 ```bash
 agent-aws-config doctor --fix
-agent-aws-config grid add --role ReadOnlyRole --accounts dev,prod --login acme
+agent-aws-config grid add --role ReadOnlyRole --account dev,prod --login acme
 agent-aws-config rename acme-dev-ro acme-dev-readonly
 agent-aws-config rm old-login --repoint acme
 agent-aws-config login replace acme --mfa-serial arn:aws:iam::999999999999:mfa/new-phone

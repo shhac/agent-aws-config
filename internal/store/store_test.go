@@ -212,6 +212,63 @@ func TestDiffCreditsChangesToTheRightSection(t *testing.T) {
 	}
 }
 
+func TestDiffLeavesOutCommentsThatStay(t *testing.T) {
+	const text = "[a]\nx = 1\n\n[b]\n# inside b\ny = 1\n\n# about c\n[c]\nz = 1\n"
+	removed, added := ini.Parse(text), ini.Parse(text)
+	removed.Remove(removed.Sections()[1])
+	added.InsertAfter(added.Sections()[1], "new")
+	for want, after := range map[string]*ini.Document{"-[b]|-# inside b|-y = 1": removed, "+[new]": added} {
+		if got := shown(ini.Parse(text), after); got != want {
+			t.Errorf("got  %s\nwant %s", got, want)
+		}
+	}
+}
+
+func TestDiffLeavesOutACommentThatEndsUpFirst(t *testing.T) {
+	const text = "[a]\nx = 1\n\n# about b\n[b]\ny = 1\n"
+	after := ini.Parse(text)
+	after.Remove(after.Sections()[0])
+	if got, want := shown(ini.Parse(text), after), "-[a]|-x = 1"; got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}
+
+func FuzzDiffShowsExactlyTheCommentsThatChange(f *testing.F) {
+	f.Add("# top\n[a]\nx = 1\n\n# about b\n[b]\n# in b\n\n# about c\n[c]\n", uint(1), uint(2))
+	f.Fuzz(func(t *testing.T, text string, gone, near uint) {
+		before, after := ini.Parse(text), ini.Parse(text)
+		sections := after.Sections()
+		if len(sections) == 0 {
+			t.Skip()
+		}
+		after.InsertAfter(sections[near%uint(len(sections))], "new")
+		after.Remove(sections[gone%uint(len(sections))])
+		net := map[string]int{}
+		for _, comment := range before.Comments() {
+			net[comment]--
+		}
+		for _, comment := range after.Comments() {
+			net[comment]++
+		}
+		for _, g := range groupsOf(before, after) {
+			for _, c := range g.changes {
+				left, isComment := net[c.raw]
+				if isComment && left*c.step() <= 0 {
+					t.Fatalf("%c%s is shown, but didn't change\n%q", c.mark, c.raw, text)
+				}
+				if isComment {
+					net[c.raw] -= c.step()
+				}
+			}
+		}
+		for comment, left := range net {
+			if left != 0 {
+				t.Fatalf("%s changed by %+d without being shown\n%q", comment, left, text)
+			}
+		}
+	})
+}
+
 func TestDiffShowsARenameWithChangesInside(t *testing.T) {
 	const text = "[a]\nsource_profile = a\nr = same\n"
 	after := ini.Parse(text)

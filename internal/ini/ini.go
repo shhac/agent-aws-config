@@ -77,6 +77,18 @@ func (d *Document) Intact() bool {
 // Sections returns the sections in file order.
 func (d *Document) Sections() []*Section { return slices.Clone(d.sections) }
 
+// Comments returns every comment line in the file, including any above the first
+// section.
+func (d *Document) Comments() []string {
+	var out []string
+	for _, line := range splitLines(d.String()) {
+		if isComment(line) {
+			out = append(out, strings.TrimRight(line, "\r\n"))
+		}
+	}
+	return out
+}
+
 // Problems lists what would make the AWS CLI refuse the file.
 func (d *Document) Problems() []Problem {
 	var out []Problem

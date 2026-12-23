@@ -3,6 +3,7 @@ package edit
 import (
 	"strings"
 
+	"github.com/shhac/agent-aws-config/internal/ini"
 	"github.com/shhac/agent-aws-config/internal/profile"
 )
 
@@ -34,7 +35,7 @@ func ImportKeys(files profile.Files, login string) (Plan, Keys, error) {
 		section.Delete(profile.AccessKeyID)
 		section.Delete(profile.SecretAccessKey)
 	}
-	ensureConfig(set, p).Set(profile.CredentialProcess, VaultProcess(login))
+	processSection(set, p).Set(profile.CredentialProcess, VaultProcess(login))
 	if p.Credentials != nil && p.Credentials.Spent() {
 		set.Files.Credentials.Remove(p.Credentials)
 	}
@@ -75,4 +76,16 @@ func importable(p *profile.Profile) error {
 		}
 	}
 	return nil
+}
+
+// processSection is config, except for the default profile, whose settings there
+// would be inherited by others in aws-vault.
+func processSection(set *profile.Set, p *profile.Profile) *ini.Section {
+	if p.Name != profile.Default {
+		return ensureConfig(set, p)
+	}
+	if p.Credentials == nil {
+		p.Credentials = set.Files.Credentials.Append(profile.Header(profile.Credentials, p.Name))
+	}
+	return p.Credentials
 }

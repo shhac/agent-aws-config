@@ -64,7 +64,7 @@ func forgetIdleReferences(set *profile.Set, name string, doomed []*profile.Profi
 				section.Delete(profile.CredentialProcess)
 			}
 		}
-		notes = append(notes, fmt.Sprintf("%s mentioned %s without using it, so that line was dropped", p.Name, name))
+		notes = append(notes, fmt.Sprintf("the AWS CLI ignored a mention of %s in %s, so that line was dropped; check %s if you use it with aws-vault", name, p.Name, p.Name))
 	}
 	return notes
 }

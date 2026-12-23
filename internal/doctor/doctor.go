@@ -238,8 +238,12 @@ func (c *checker) processes() {
 }
 
 func (c *checker) idle() {
-	c.group(Finding{Level: Info, Check: "unused-source", Message: "source_profile does nothing without role_arn"},
-		func(p *profile.Profile) bool { return p.Has(profile.SourceProfile) && !p.Has(profile.RoleARN) })
+	// Naming itself is deliberate: it stops aws-vault using the source_profile that
+	// config's [default] sets.
+	c.group(Finding{Level: Info, Check: "unused-source", Message: "without role_arn, the AWS CLI ignores source_profile (aws-vault doesn't)"},
+		func(p *profile.Profile) bool {
+			return p.Has(profile.SourceProfile) && !p.Has(profile.RoleARN) && p.Get(profile.SourceProfile) != p.Name
+		})
 	c.group(Finding{Level: Info, Check: "no-credentials", Message: "other profiles rely on these, but neither file has credentials for them", Hint: "fine if they are in aws-vault"},
 		func(p *profile.Profile) bool {
 			return p.Source() == profile.FromNothing && len(c.set.Users(p.Name)) > 0

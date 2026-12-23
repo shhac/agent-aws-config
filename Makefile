@@ -13,7 +13,7 @@ test:
 # Runs the installed aws and aws-vault against throwaway files. Never touches
 # ~/.aws or the keychain, and never contacts AWS.
 test-integration:
-	go test ./internal/cli -tags=integration -run 'AWSCLI' -count=1
+	go test ./internal/cli -tags=integration -run 'AWSCLI|AWSVault' -count=1
 
 lint:
 	golangci-lint run ./...

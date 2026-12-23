@@ -98,9 +98,8 @@ $ agent-aws-config doctor --format table
 ERROR  credentials can be read by other users (mode 0644, expected 0600)  fixable
 WARN   plaintext keys: acme, acme-backup                                  see: agent-aws-config keys import
 WARN   repeated in both files, with the same values: acme-prod            fixable
-WARN   settings that belong in config are only in credentials: default    fixable
 
-1 error, 3 warnings. Preview fixes with: agent-aws-config doctor --fix
+1 error, 2 warnings. Preview fixes with: agent-aws-config doctor --fix
 ```
 
 | Level | Checks |
@@ -116,7 +115,7 @@ WARN   settings that belong in config are only in credentials: default    fixabl
 | WARN | An MFA device that differs from the login's |
 | WARN | A trailing `# comment`, or indented lines, which the AWS CLI reads as part of the value above |
 | WARN | A `credential_process` that would start itself without end |
-| INFO | A `source_profile` with no role, which does nothing, or a login with no credentials in either file |
+| INFO | A `source_profile` with no role, which the AWS CLI ignores, or a login with no credentials in either file |
 
 `doctor` exits 1 when there is an ERROR.
 
@@ -127,6 +126,14 @@ between files, because the AWS CLI ranks them differently depending on which one
 they are in. A setting that holds another kind of secret does move, and `config`
 is made private in the same change. The promise is checked on every run: if any
 profile would resolve differently, nothing is written.
+
+Nothing is ever added to `[default]` in `config`. `aws-vault` applies what is there
+to every profile, so moving `role_arn` into it would make other profiles assume
+that role. For the same reason, `keys import default` writes its
+`credential_process` to `credentials`.
+
+A profile that names itself as `source_profile` isn't reported. That is how to stop
+`aws-vault` using the `source_profile` in `[default]`.
 
 ### `grid`
 
@@ -334,6 +341,9 @@ Checked against AWS CLI v2 and `aws-vault` 7.19 using synthetic files:
 - **A second section for the same profile replaces the first entirely.**
   `[profile dev]` and `[profile "dev"]` are the same profile, and so are
   `[default]` and `[profile default]`.
+- **`aws-vault` reads only `config`, and `[default]` there applies to every
+  profile.** A profile without its own `role_arn` or `source_profile` gets the
+  default's. The AWS CLI has no such inheritance.
 - **Indentation has meaning.** A line indented further than the setting above it
   is part of that setting, even if it looks like a section header.
 - **`region: eu-west-1` and `REGION = eu-west-1` both work.**

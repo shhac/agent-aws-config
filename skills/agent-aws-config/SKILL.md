@@ -81,6 +81,9 @@ agent-aws-config keys import acme
 ```
 
 - `doctor --fix` never changes how a profile behaves.
+- Leave a `source_profile` that names its own profile. `aws-vault` applies
+  `[default]` from `config` to every profile, and that line opts out of it. Don't
+  add `role_arn` to `[default]` in `config` for the same reason.
 - `grid add` copies its naming from a similar profile. If it can't, pass
   `--name 'acme-{account}-{role}'`.
 - `rm` refuses while other profiles depend on the one being removed, and names them.

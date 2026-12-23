@@ -201,7 +201,7 @@ func TestUnsafeFilesAreNotEdited(t *testing.T) {
 		"rejects the whole file": files("[default]\n[default]\n", ""),
 		"[DEFAULT] applies":      files("[DEFAULT]\nregion = r\n[default]\n", ""),
 		"replaces this one":      files("[default]\n[profile default]\n", ""),
-		"alter other settings":   files("[default]\n [profile z]\nregion = r\n", "[default]\nregion = q\n"),
+		"alter other settings":   files("[profile a]\n [profile z]\nregion = r\n", "[a]\nregion = q\n"),
 	} {
 		_, err := Consolidate(source)
 		if err == nil && why == "alter other settings" {
@@ -273,4 +273,17 @@ func TestAddRolePartition(t *testing.T) {
 			t.Errorf("%s: %v\n%s", account, err, plan.Files.Config)
 		}
 	}
+}
+
+func TestNothingIsAddedToConfigsDefault(t *testing.T) {
+	const keys = "aws_access_key_id = k\naws_secret_access_key = s\n"
+	const config = "[default]\nsource_profile = l\n[profile l]\n[profile m]\nmfa_serial = m\n"
+	plan, err := Consolidate(files(config, "[default]\n"+role+"source_profile = l\n"))
+	check(t, plan, err, config, "[default]\n"+role)
+
+	plan, _, err = ImportKeys(files("[profile l]\n", "[default]\n"+keys), "default")
+	check(t, plan, err, "[profile l]\n", "[default]\ncredential_process = "+VaultProcess("default")+"\n")
+
+	plan, err = Remove(files(config, "[default]\n"+role), "l", RemoveOptions{Repoint: "m"})
+	check(t, plan, err, "[default]\nsource_profile = m\n[profile m]\nmfa_serial = m\n", "[default]\n"+role+"mfa_serial = m\n")
 }

@@ -39,6 +39,8 @@ make test-integration   # needs aws and aws-vault; uses throwaway files only
   Every occurrence is updated in both files, including a losing copy.
 - **`doctor --fix` never changes how a profile resolves.** `Consolidate` checks this
   on each run, and a fuzz test covers it.
+- **Never add a setting to `[default]` in `config`.** `aws-vault` applies it to every
+  profile. Changes have to hold for `aws-vault` as well as the AWS CLI.
 - **A `credential_process` that runs `aws-vault` on its own profile needs
   `AWS_CONFIG_FILE=/dev/null`.** Without it, a missing entry starts processes
   without end.

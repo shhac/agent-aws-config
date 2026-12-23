@@ -150,3 +150,47 @@ func TestImportedKeysStillReachTheAWSCLI(t *testing.T) {
 		t.Errorf("a role profile should find its keys and get as far as asking for MFA: %s", out)
 	}
 }
+
+// aws-vault reads only config, and applies its [default] to every profile.
+func TestFixDoesNotChangeWhatAWSVaultDoes(t *testing.T) {
+	s := newSandbox(t)
+	s.useRealTools()
+	process := func(id string) string {
+		return `credential_process = echo '{"Version":1,"AccessKeyId":"` + id + `","SecretAccessKey":"s","SessionToken":"t","Expiration":"2099-01-01T00:00:00Z"}'` + "\n"
+	}
+	s.write("config", "[default]\nregion = r\nsource_profile = login\n[profile login]\n[profile other]\nregion = r\n"+
+		"[profile self]\nsource_profile = self\n"+process("AKIASELF")+"[profile noself]\n"+process("AKIANOSELF"))
+	s.write("credentials", "[default]\nrole_arn = arn:aws:iam::111111111111:role/R\nmfa_serial = m\nsource_profile = login\n")
+	vaulted := vault.New()
+	for _, name := range []string{"login", "other"} {
+		if _, err := vaulted.Run(context.Background(), []string{"AWS_ACCESS_KEY_ID=AKIA" + strings.ToUpper(name), "AWS_SECRET_ACCESS_KEY=s"}, "add", "--env", name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	used := func() string {
+		var out []string
+		for _, name := range []string{"login", "other", "self", "noself"} {
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			text, err := exec.CommandContext(ctx, "aws-vault", "export", "--no-session", "--format=json", "--mfa-token=000000", name).Output()
+			cancel()
+			var keys struct{ AccessKeyID string }
+			_ = json.Unmarshal(text, &keys)
+			if err != nil {
+				keys.AccessKeyID = "failed"
+			}
+			out = append(out, name+"="+keys.AccessKeyID)
+		}
+		return strings.Join(out, " ")
+	}
+	const want = "login=AKIALOGIN other=AKIAOTHER self=AKIASELF noself=AKIALOGIN"
+	if got := used(); got != want {
+		t.Fatalf("aws-vault doesn't work as documented: %s", got)
+	}
+	s.mustRun("doctor", "--fix", "--apply")
+	if got := used(); got != want {
+		t.Errorf("after --fix aws-vault uses %s", got)
+	}
+	if strings.Contains(s.read("credentials"), "source_profile") {
+		t.Error("--fix did nothing, so this proved nothing")
+	}
+}

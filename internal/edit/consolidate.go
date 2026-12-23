@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/shhac/agent-aws-config/internal/ini"
 	"github.com/shhac/agent-aws-config/internal/profile"
 )
 
@@ -35,7 +36,8 @@ func Consolidate(files profile.Files) (Plan, error) {
 }
 
 // Movable splits the settings a profile keeps in credentials that Consolidate
-// can deal with: those to move to config, and those config already has.
+// can deal with: those to move to config, and those config already has. Nothing
+// is moved for the default profile, because others would inherit it in aws-vault.
 func Movable(p *profile.Profile) (move, repeated []string) {
 	if p.Credentials == nil {
 		return nil, nil
@@ -46,9 +48,9 @@ func Movable(p *profile.Profile) (move, repeated []string) {
 		}
 		v, _ := p.Lookup(setting.Key)
 		switch {
-		case v.Other == nil:
+		case v.Other == nil && p.Name != profile.Default:
 			move = append(move, setting.Key)
-		case v.Other.Text() == v.Text():
+		case v.Other != nil && v.Other.Text() == v.Text():
 			repeated = append(repeated, setting.Key)
 		}
 	}
@@ -79,6 +81,9 @@ func sameBehaviour(before, after profile.Files) error {
 	if len(old.All()) != len(updated.All()) {
 		return errors.New("internal error: tidying would have added or removed a profile, so nothing was changed")
 	}
+	if !slices.EqualFunc(inherited(old), inherited(updated), func(a, b ini.Setting) bool { return a.Key == b.Key && a.Text() == b.Text() }) {
+		return errors.New("internal error: tidying would have changed what aws-vault applies to every profile, so nothing was changed")
+	}
 	for _, p := range old.All() {
 		now := updated.Get(p.Name)
 		if now == nil || now.Source() != p.Source() || !sameValues(p, now) {
@@ -86,6 +91,15 @@ func sameBehaviour(before, after profile.Files) error {
 		}
 	}
 	return nil
+}
+
+// inherited is what aws-vault applies to every profile.
+func inherited(set *profile.Set) []ini.Setting {
+	p := set.Get(profile.Default)
+	if p == nil || p.Config == nil {
+		return nil
+	}
+	return p.Config.Settings()
 }
 
 func sameValues(a, b *profile.Profile) bool {

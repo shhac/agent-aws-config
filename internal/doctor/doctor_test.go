@@ -28,7 +28,8 @@ func TestCheck(t *testing.T) {
 		{"repeated keys can't be fixed", "[profile a]\n" + keys, "[a]\n" + keys, "WARN plaintext-keys a|WARN repeated a"},
 		{"repeated", "[default]\nregion = r\n", "[default]\nregion = r\n", "WARN repeated default fixable"},
 		{"conflict", "[default]\nregion = r\n", "[default]\nregion = q\n", "WARN conflict default"},
-		{"misplaced", "", "[default]\nregion = r\n", "WARN misplaced default fixable"},
+		{"misplaced", "", "[a]\nregion = r\n", "WARN misplaced a fixable"},
+		{"default is left where it is", "", "[default]\nregion = r\n", ""},
 		{"ignored in config", "[a]\n", "", "WARN ignored-section"},
 		{"ignored in credentials", "", "[profile a]\n", "WARN ignored-section"},
 		{"replaced", "[profile a]\n[profile \"a\"]\n", "", "WARN replaced-section a"},
@@ -37,7 +38,8 @@ func TestCheck(t *testing.T) {
 		{"trailing comment", "[default]\nregion = r # here\n", "", "WARN trailing-comment default"},
 		{"absorbed", "[default]\nregion = r\n  output = json\ns3 =\n  x = 1\n", "", "WARN absorbed-lines default"},
 		{"recursion", "[profile a]\ncredential_process = aws-vault export --format=json a\n", "", "WARN vault-recursion a"},
-		{"idle source", "[profile a]\nsource_profile = a\n", "", "INFO unused-source a"},
+		{"idle source", "[profile a]\nsource_profile = b\n[profile b]\n", "", "INFO unused-source a"},
+		{"self-reference for aws-vault", "[profile a]\nsource_profile = a\n", "", ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

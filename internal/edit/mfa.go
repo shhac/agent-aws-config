@@ -108,8 +108,15 @@ func setMFA(p *profile.Profile, serial string) {
 		section.Set(profile.MFASerial, serial)
 		written = true
 	}
-	if !written && serial != "" {
-		p.Sections()[0].Set(profile.MFASerial, serial)
+	if written || serial == "" {
+		return
+	}
+	// Beside the role, so that nothing new is added to config's [default].
+	for _, section := range p.Sections() {
+		if _, ok := section.Get(profile.RoleARN); ok {
+			section.Set(profile.MFASerial, serial)
+			return
+		}
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 
 	"github.com/shhac/agent-aws-config/internal/ini"
 	"github.com/shhac/agent-aws-config/internal/profile"
+	"github.com/shhac/agent-aws-config/internal/shell"
 )
 
 // Keys is a long-lived key pair.
@@ -47,7 +48,7 @@ func ImportKeys(files profile.Files, login string) (Plan, Keys, error) {
 }
 
 func importable(p *profile.Profile) error {
-	if strings.ContainsAny(p.Name, " $`&|;<>()*?#~") {
+	if shell.Quote(p.Name) != p.Name || strings.HasPrefix(p.Name, "-") {
 		return agentError("%s has characters that aren't safe in a credential_process", p.Name).
 			WithHint("rename it first with 'agent-aws-config rename'")
 	}

@@ -156,10 +156,10 @@ func (a *App) gridAddCommand() *cobra.Command {
 	flags.StringVar(&request.Name, "name", "", "Pattern for new names, using {account}, {role} and {login}")
 	flags.StringVar(&request.Region, "region", "", "Region (default: the one similar profiles use)")
 	addApplyFlag(cmd, &apply)
-	a.completeFlag(cmd, "role", byRole)
-	a.completeFlag(cmd, "account", byAccount)
-	a.completeFlag(cmd, "login", byLogin)
-	a.completeFlag(cmd, "region", byRegion)
+	a.completeFlag(cmd, byRole)
+	a.completeFlag(cmd, byAccount)
+	a.completeFlag(cmd, byLogin)
+	a.completeFlag(cmd, byRegion)
 	for _, name := range []string{"role", "account", "login"} {
 		_ = cmd.MarkFlagRequired(name)
 	}

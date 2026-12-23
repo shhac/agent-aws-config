@@ -19,6 +19,9 @@ func TestCheck(t *testing.T) {
 		{"clean", "[default]\nregion = r\n[sso-session s]\n[services x]\n", "", ""},
 		{"environment role", "[profile a]\n" + role + "credential_source = Environment\n", "", ""},
 		{"web identity role", "[profile a]\n" + role + "web_identity_token_file = f\n", "", ""},
+		{"web identity wins over a source", "[profile a]\n" + role + "web_identity_token_file = f\nsource_profile = gone\n", "", ""},
+		{"empty source", "[profile a]\n" + role + "source_profile =\n", "", "ERROR role-source a"},
+		{"global default in credentials", "", "[DEFAULT]\noutput = json\n", "WARN global-default"},
 		{"syntax", "[default]\n[default]\n", "", "ERROR syntax"},
 		{"missing source", "[profile a]\n" + role + "source_profile = gone\n", "", "ERROR missing-source a"},
 		{"loop", "[profile a]\n" + role + "source_profile = b\n[profile b]\n" + role + "source_profile = a\n", "", "ERROR source-loop a|ERROR source-loop b"},
@@ -59,6 +62,16 @@ func TestCheck(t *testing.T) {
 				t.Errorf("got  %s\nwant %s", strings.Join(got, "|"), c.want)
 			}
 		})
+	}
+}
+
+func TestIgnoredHeaderAdviceWorks(t *testing.T) {
+	for _, header := range []string{"[my team]", "[profile my team]"} {
+		snapshot := store.Snapshot{Config: store.File{Text: header + "\n", Mode: 0o600, Exists: true}}
+		findings := Check(snapshot, "")
+		if len(findings) != 1 || !strings.HasSuffix(findings[0].Hint, `[profile "my team"]`) {
+			t.Errorf("%s: %+v", header, findings)
+		}
 	}
 }
 

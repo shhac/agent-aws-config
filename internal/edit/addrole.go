@@ -27,7 +27,7 @@ func AddRole(files profile.Files, chosen map[string]string, request AddRoleReque
 	if err != nil {
 		return Plan{}, err
 	}
-	accounts, err := pickAccounts(set.Accounts(chosen), request.Accounts)
+	accounts, err := pickAccounts(set.Accounts(chosen), chosen, request.Accounts)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -70,7 +70,15 @@ func AddRole(files profile.Files, chosen map[string]string, request AddRoleReque
 	})
 }
 
-func pickAccounts(known []profile.Account, wanted []string) ([]profile.Account, error) {
+func pickAccounts(known []profile.Account, chosen map[string]string, wanted []string) ([]profile.Account, error) {
+	if len(wanted) == 0 {
+		return nil, agentError("no account was given")
+	}
+	for id, name := range chosen {
+		if !slices.ContainsFunc(known, func(a profile.Account) bool { return a.ID == id }) {
+			known = append(known, profile.Account{ID: id, Name: name, Word: name, Chosen: true})
+		}
+	}
 	var out []profile.Account
 	for _, want := range wanted {
 		i := slices.IndexFunc(known, func(a profile.Account) bool { return a.Name == want || a.ID == want })

@@ -148,6 +148,44 @@ func TestAccountsName(t *testing.T) {
 	}
 }
 
+func TestAccountsNameRefusesConfusingNames(t *testing.T) {
+	s := newSandbox(t)
+	for _, args := range [][]string{
+		{"dev", "prod"}, {"dev", "a,b"}, {"dev", "a b"}, {"dev", "222222222222"}, {"dev", ""},
+		{"nope", "x"}, {"dev"}, {"dev", "x", "--clear"},
+	} {
+		if text, code := s.run(append([]string{"accounts", "name"}, args...)...); code != 1 {
+			t.Errorf("%q: exit %d\n%s", args, code, text)
+		}
+	}
+}
+
+func TestAccountsNameWorksBeforeTheAccountIsUsed(t *testing.T) {
+	s := newSandbox(t)
+	if text := s.mustRun("accounts", "name", "555555555555", "sandbox"); text != "555555555555 is now called sandbox\n" {
+		t.Errorf("got %s", text)
+	}
+	if text, code := s.run("accounts", "name", "prod", "sandbox"); code != 1 {
+		t.Errorf("two accounts share a name: %s", text)
+	}
+	s.mustRun("accounts", "name", "sandbox", "--clear")
+	if text, code := s.run("grid", "add", "--role", "ReadOnlyRole", "--account", "sandbox", "--login", "acme"); code != 1 {
+		t.Errorf("the name was not cleared: %s", text)
+	}
+}
+
+func TestShowReportsAConflictWithAnEmptyValue(t *testing.T) {
+	s := newSandbox(t)
+	s.write("config", "[profile a]\nregion =\n")
+	s.write("credentials", "[a]\nregion = r\n")
+	if text := s.mustRun("show", "a"); !strings.Contains(text, "config says nothing") {
+		t.Errorf("got %s", text)
+	}
+	if text, _ := s.exec("show", "a"); !strings.Contains(text, `"overrides":""`) {
+		t.Errorf("got %s", text)
+	}
+}
+
 func TestMissingFilesReadAsEmpty(t *testing.T) {
 	s := newSandbox(t)
 	_ = os.RemoveAll(filepath.Join(s.home, ".aws"))

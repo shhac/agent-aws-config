@@ -37,6 +37,9 @@ const (
 	LoginSession      = "login_session"
 	Region            = "region"
 	Default           = "default"
+	// GlobalDefault is a section whose settings the AWS CLI gives every profile. It
+	// isn't a profile itself.
+	GlobalDefault = "DEFAULT"
 )
 
 // KeySettings are the settings that belong in credentials.
@@ -106,7 +109,7 @@ func NewSet(files Files) *Set {
 		name, ok := configName(section.Name())
 		if !ok {
 			if !isOtherConfigSection(section.Name()) {
-				s.Ignored = append(s.Ignored, Stray{Config, section, section.Name()})
+				s.Ignored = append(s.Ignored, Stray{Config, section, strings.TrimPrefix(section.Name(), "profile ")})
 			}
 			continue
 		}
@@ -117,6 +120,9 @@ func NewSet(files Files) *Set {
 		p.Config = section
 	}
 	for _, section := range files.Credentials.Sections() {
+		if section.Name() == GlobalDefault {
+			continue
+		}
 		if hidden, ok := configName(section.Name()); ok && hidden != section.Name() {
 			s.Ignored = append(s.Ignored, Stray{Credentials, section, hidden})
 			continue
@@ -161,7 +167,7 @@ func configName(header string) (string, bool) {
 
 func isOtherConfigSection(header string) bool {
 	first, _, _ := strings.Cut(header, " ")
-	return slices.Contains([]string{"sso-session", "services", "plugins", "preview", "DEFAULT"}, first)
+	return slices.Contains([]string{"sso-session", "services", "plugins", "preview", GlobalDefault}, first)
 }
 
 // Header is how a profile name is written as a section in a file.
@@ -261,12 +267,12 @@ var Sources = []Source{FromProfile, FromEnvironment, FromWebIdentity, FromSSO, F
 func (p *Profile) Source() Source {
 	keys, hasKeys := p.Lookup(AccessKeyID)
 	switch {
+	case p.Has(RoleARN) && p.Has(WebIdentityToken):
+		return FromWebIdentity
 	case p.Has(RoleARN) && p.Has(SourceProfile):
 		return FromProfile
 	case p.Has(RoleARN) && p.Has(CredentialSource):
 		return FromEnvironment
-	case p.Has(RoleARN) && p.Has(WebIdentityToken):
-		return FromWebIdentity
 	case p.Has("sso_session") || p.Has("sso_start_url"):
 		return FromSSO
 	case hasKeys && keys.From == Credentials:

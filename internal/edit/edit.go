@@ -49,7 +49,7 @@ func editable(files profile.Files) error {
 				WithHint("fix it by hand, then run 'agent-aws-config doctor'")
 		}
 		for _, s := range doc.Sections() {
-			if s.Name() == "DEFAULT" {
+			if s.Name() == profile.GlobalDefault {
 				return humanError("%s line %d: [DEFAULT] applies to every profile, which this tool does not edit around", file, s.Line()).
 					WithHint("move its settings into the profiles that need them, or into [default]")
 			}
@@ -103,7 +103,7 @@ func NotFound(set *profile.Set, name string) error {
 }
 
 func checkNewName(set *profile.Set, name string) error {
-	reserved := name == "DEFAULT" || strings.HasPrefix(name, "profile ")
+	reserved := name == profile.GlobalDefault || strings.HasPrefix(name, "profile ")
 	if name == "" || reserved || name != strings.TrimSpace(name) || strings.ContainsAny(name, "[]\r\n\t\"'\\") {
 		return agentError("%q can't be used as a profile name", name).
 			WithHint("use letters, digits, '-', '_' and '.'")

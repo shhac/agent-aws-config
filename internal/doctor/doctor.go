@@ -126,14 +126,17 @@ func (c *checker) chains() {
 }
 
 func (c *checker) roleProblem(p *profile.Profile) (check, message string) {
+	source := p.Source()
+	if source == profile.FromWebIdentity {
+		return "", ""
+	}
 	if p.Has(profile.SourceProfile) && p.Has(profile.CredentialSource) {
 		return "role-source", p.Name + " has both source_profile and credential_source, and only one is allowed"
 	}
-	switch p.Source() {
-	case profile.FromEnvironment, profile.FromWebIdentity:
+	if source == profile.FromEnvironment {
 		return "", ""
-	case profile.FromProfile:
-	default:
+	}
+	if p.Get(profile.SourceProfile) == "" {
 		return "role-source", p.Name + " has a role, but no source_profile to get credentials from"
 	}
 	chain := c.set.Chain(p)
@@ -176,10 +179,7 @@ func (c *checker) any(matches func(*profile.Profile) bool) bool {
 
 func (c *checker) headers() {
 	for _, stray := range c.set.Ignored {
-		expected := "[profile " + stray.Name + "]"
-		if stray.File == profile.Credentials {
-			expected = "[" + stray.Name + "]"
-		}
+		expected := "[" + profile.Header(stray.File, stray.Name) + "]"
 		c.add(Finding{Level: Warn, Check: "ignored-section", Message: fmt.Sprintf("the AWS CLI ignores [%s] in %s", stray.Section.Name(), stray.File), Hint: "a profile there is written " + expected})
 	}
 	for _, r := range c.set.Replaced {
@@ -191,7 +191,7 @@ func (c *checker) headers() {
 	}
 	for _, file := range profile.BothFiles {
 		for _, s := range c.set.Files.Get(file).Sections() {
-			if s.Name() == "DEFAULT" {
+			if s.Name() == profile.GlobalDefault {
 				c.add(Finding{Level: Warn, Check: "global-default", Message: fmt.Sprintf("[DEFAULT] in %s applies to every profile", file), Hint: "[default] is the profile used when none is named"})
 			}
 		}

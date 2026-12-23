@@ -304,6 +304,23 @@ func TestReplaceMFARefusesAUselessSerial(t *testing.T) {
 	refused(t, err, "already uses")
 }
 
+func TestImportRefusesNamesACommandCannotHold(t *testing.T) {
+	for _, name := range []string{"a b", "a$b", "it's", `a\b`, `a"b`, "-x"} {
+		_, _, err := ImportKeys(files("", "["+name+"]\naws_access_key_id = k\naws_secret_access_key = s\n"), name)
+		refused(t, err, "aren't safe")
+	}
+}
+
+func TestAddRoleUnderstandsANameChosenInAdvance(t *testing.T) {
+	const login = "[profile l]\nregion = r\n"
+	request := AddRoleRequest{Role: "R", Accounts: []string{"sandbox"}, Login: "l", Name: "x-{account}"}
+	plan, err := AddRole(files(login, ""), map[string]string{"111111111111": "sandbox"}, request)
+	check(t, plan, err, login+"\n[profile x-sandbox]\nregion = r\n"+role+"source_profile = l\n", "")
+	request.Accounts = nil
+	_, err = AddRole(files(login, ""), nil, request)
+	refused(t, err, "no account was given")
+}
+
 func TestImportingDefaultFromConfigLeavesNothingToInherit(t *testing.T) {
 	plan, _, err := ImportKeys(files("[default]\nregion = r\naws_access_key_id = k\naws_secret_access_key = s\n", ""), "default")
 	check(t, plan, err, "[default]\nregion = r\n", "[default]\ncredential_process = "+VaultProcess("default")+"\n")

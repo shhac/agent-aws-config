@@ -103,6 +103,13 @@ func removeAndRepoint(set *profile.Set, target *profile.Profile, login string) (
 	}
 	drop(set, target)
 	notes = append(notes, unclearMentions(profile.NewSet(set.Files), target.Name)...)
+	if len(moved) == 0 {
+		return finish(set, Plan{
+			Summary: "1 profile to remove, and nothing depends on it: " + target.Name,
+			Done:    "removed " + target.Name + ", which nothing depended on",
+			Notes:   notes,
+		})
+	}
 	names := list(profile.Names(moved))
 	return finish(set, Plan{
 		Summary: fmt.Sprintf("1 profile to remove, %s to move to %s: %s", count(len(moved), "dependent"), login, names),

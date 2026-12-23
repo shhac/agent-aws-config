@@ -2,6 +2,7 @@
 package cli
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -168,7 +169,22 @@ func (v view) accountName(id string) string {
 			return a.Name
 		}
 	}
-	return id
+	return cmp.Or(v.chosen[id], id)
+}
+
+// accountID is the account with a name, or the name itself if none has it.
+func (v view) accountID(name string) string {
+	for _, a := range v.accounts {
+		if a.Name == name {
+			return a.ID
+		}
+	}
+	for id, chosen := range v.chosen {
+		if chosen == name {
+			return id
+		}
+	}
+	return name
 }
 
 // tilde shortens a path in the home directory for display.

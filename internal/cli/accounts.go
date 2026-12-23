@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	output "github.com/shhac/lib-agent-output"
@@ -62,31 +61,28 @@ func (a *App) accountsNameCommand() *cobra.Command {
 			if clear == (len(args) == 2) {
 				return output.New("give either a name or --clear", output.FixableByAgent)
 			}
-			name := strings.Join(args[1:], "")
-			return a.nameAccount(args[0], name)
+			if clear {
+				return a.nameAccount(args[0], "")
+			}
+			if args[1] == "" {
+				return output.New("the name is empty; use --clear to go back to the inferred one", output.FixableByAgent)
+			}
+			return a.nameAccount(args[0], args[1])
 		},
 	}
 	cmd.Flags().BoolVar(&clear, "clear", false, "Go back to the name inferred from profile names")
 	return cmd
 }
 
+// nameAccount saves a name, or forgets the saved one when name is empty.
 func (a *App) nameAccount(account, name string) error {
 	v, err := a.load()
 	if err != nil {
 		return err
 	}
-	id := account
-	if i := slices.IndexFunc(v.accounts, func(x profile.Account) bool { return x.Name == account }); i >= 0 {
-		id = v.accounts[i].ID
-	}
-	if !profile.IsAccountID(id) {
-		return output.Newf(output.FixableByAgent, "no account named %s", account).WithHint("list them with 'agent-aws-config accounts'")
-	}
-	if strings.ContainsAny(name, ", \t\r\n") {
-		return output.New("an account name can't contain spaces or commas", output.FixableByAgent)
-	}
-	if slices.ContainsFunc(v.accounts, func(x profile.Account) bool { return x.ID != id && x.Name == name }) {
-		return output.Newf(output.FixableByAgent, "another account is already called %s", name)
+	id, err := accountToName(v, account, name)
+	if err != nil {
+		return err
 	}
 	if err := a.Settings.NameAccount(id, name); err != nil {
 		return err
@@ -99,4 +95,23 @@ func (a *App) nameAccount(account, name string) error {
 	}
 	_, _ = fmt.Fprintf(a.Out, "%s is now called %s\n", id, v.accountName(id))
 	return nil
+}
+
+// accountToName finds the account to rename, and refuses a name that would make it
+// unclear which account was meant.
+func accountToName(v view, account, name string) (string, error) {
+	id := v.accountID(account)
+	if !profile.IsAccountID(id) {
+		return "", output.Newf(output.FixableByAgent, "no account named %s", account).WithHint("list them with 'agent-aws-config accounts'")
+	}
+	if strings.ContainsAny(name, ", \t\r\n") {
+		return "", output.New("an account name can't contain spaces or commas", output.FixableByAgent)
+	}
+	if profile.IsAccountID(name) {
+		return "", output.New("an account name can't look like an account ID", output.FixableByAgent)
+	}
+	if other := v.accountID(name); name != "" && other != name && other != id {
+		return "", output.Newf(output.FixableByAgent, "another account is already called %s", name)
+	}
+	return id, nil
 }

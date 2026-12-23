@@ -85,7 +85,7 @@ func (a *App) addFilter(cmd *cobra.Command, criteria ...criterion) filter {
 	for _, by := range criteria {
 		c := &condition{criterion: by}
 		cmd.Flags().StringSliceVar(&c.wanted, c.flag, nil, c.usage+" (comma-separated)")
-		a.completeFlag(cmd, c.flag, by)
+		a.completeFlag(cmd, by)
 		f = append(f, c)
 	}
 	return f

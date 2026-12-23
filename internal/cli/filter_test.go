@@ -70,6 +70,15 @@ func TestGridFiltersKeepGapsVisible(t *testing.T) {
 	}
 }
 
+func TestSingleValuesAreNotCompletedAsLists(t *testing.T) {
+	s := newSandbox(t)
+	for _, args := range [][]string{{"show", "acme,"}, {"rm", "acme", "--repoint", "acme,"}, {"grid", "add", "--login", "acme,"}} {
+		if text, _ := s.exec(append([]string{"__complete"}, args...)...); strings.Contains(text, "acme,") {
+			t.Errorf("%v offers %s", args, text)
+		}
+	}
+}
+
 func TestCompletion(t *testing.T) {
 	s := newSandbox(t)
 	for args, want := range map[string]string{

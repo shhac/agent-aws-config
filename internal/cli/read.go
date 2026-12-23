@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -104,8 +105,8 @@ type settingRecord struct {
 	Value string `json:"value"`
 	From  string `json:"from"`
 	// Overrides is the losing value when the files disagree.
-	Overrides string `json:"overrides,omitempty"`
-	Repeated  bool   `json:"repeated,omitempty"`
+	Overrides *string `json:"overrides,omitempty"`
+	Repeated  bool    `json:"repeated,omitempty"`
 }
 
 type showRecord struct {
@@ -146,7 +147,8 @@ func (a *App) showCommand() *cobra.Command {
 func describeSetting(v profile.Value) settingRecord {
 	r := settingRecord{Key: v.Key, Value: secret.Value(v.Key, v.Text()), From: string(v.From), Repeated: v.Repeated()}
 	if v.Conflicts() {
-		r.Overrides = secret.Value(v.Key, v.Other.Text())
+		losing := secret.Value(v.Key, v.Other.Text())
+		r.Overrides = &losing
 	}
 	return r
 }
@@ -158,8 +160,8 @@ func (a *App) printShow(r showRecord) {
 		if s.Repeated {
 			from += " (also in config, same)"
 		}
-		if s.Overrides != "" {
-			from += " (config says " + oneLine(s.Overrides) + ")"
+		if s.Overrides != nil {
+			from += " (config says " + cmp.Or(oneLine(*s.Overrides), "nothing") + ")"
 		}
 		rows = append(rows, []string{s.Key, oneLine(s.Value), from})
 	}

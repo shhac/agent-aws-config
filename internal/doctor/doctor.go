@@ -153,15 +153,10 @@ func (c *checker) keys() {
 }
 
 func (c *checker) overlap() {
-	both := func(p *profile.Profile, differ bool) bool {
-		return slices.ContainsFunc(p.Values(), func(v profile.Value) bool {
-			return v.Other != nil && (v.Other.Text() != v.Text()) == differ
-		})
-	}
 	c.group(Finding{Level: Warn, Check: "conflict", Message: "the files disagree, and credentials wins", Hint: "see: agent-aws-config show <profile>"},
-		func(p *profile.Profile) bool { return both(p, true) })
+		func(p *profile.Profile) bool { return slices.ContainsFunc(p.Values(), profile.Value.Conflicts) })
 	c.group(Finding{Level: Warn, Check: "repeated", Fixable: c.tidyable && c.any(isRepeated), Message: "repeated in both files, with the same values"},
-		func(p *profile.Profile) bool { return both(p, false) })
+		func(p *profile.Profile) bool { return slices.ContainsFunc(p.Values(), profile.Value.Repeated) })
 	c.group(Finding{Level: Warn, Check: "misplaced", Fixable: c.tidyable, Message: "settings that belong in config are only in credentials"},
 		func(p *profile.Profile) bool {
 			move, _ := edit.Movable(p)

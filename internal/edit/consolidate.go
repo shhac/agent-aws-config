@@ -50,7 +50,7 @@ func Movable(p *profile.Profile) (move, repeated []string) {
 		switch {
 		case v.Other == nil && p.Name != profile.Default:
 			move = append(move, setting.Key)
-		case v.Other != nil && v.Other.Text() == v.Text():
+		case v.Repeated():
 			repeated = append(repeated, setting.Key)
 		}
 	}

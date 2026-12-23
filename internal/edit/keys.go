@@ -70,7 +70,7 @@ func importable(p *profile.Profile) error {
 			WithHint("remove whichever one isn't wanted, then try again")
 	}
 	for _, key := range []string{profile.AccessKeyID, profile.SecretAccessKey} {
-		if v, _ := p.Lookup(key); v.Other != nil && v.Other.Text() != v.Text() {
+		if v, _ := p.Lookup(key); v.Conflicts() {
 			return humanError("%s has different keys in each file", p.Name).
 				WithHint("the AWS CLI uses the ones in credentials; remove the others from config")
 		}

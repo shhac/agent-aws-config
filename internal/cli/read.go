@@ -144,15 +144,10 @@ func (a *App) showCommand() *cobra.Command {
 }
 
 func describeSetting(v profile.Value) settingRecord {
-	r := settingRecord{Key: v.Key, Value: secret.Value(v.Key, v.Text()), From: string(v.From)}
-	if v.Other == nil {
-		return r
+	r := settingRecord{Key: v.Key, Value: secret.Value(v.Key, v.Text()), From: string(v.From), Repeated: v.Repeated()}
+	if v.Conflicts() {
+		r.Overrides = secret.Value(v.Key, v.Other.Text())
 	}
-	if v.Other.Text() == v.Text() {
-		r.Repeated = true
-		return r
-	}
-	r.Overrides = secret.Value(v.Key, v.Other.Text())
 	return r
 }
 

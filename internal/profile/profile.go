@@ -75,6 +75,12 @@ type Value struct {
 	Other *ini.Setting
 }
 
+// Conflicts reports whether the two files give the setting different values.
+func (v Value) Conflicts() bool { return v.Other != nil && v.Other.Text() != v.Text() }
+
+// Repeated reports whether both files have the setting, with the same value.
+func (v Value) Repeated() bool { return v.Other != nil && v.Other.Text() == v.Text() }
+
 // Set is every profile in the two files.
 type Set struct {
 	Files    Files

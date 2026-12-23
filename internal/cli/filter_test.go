@@ -71,21 +71,21 @@ func TestGridFiltersKeepGapsVisible(t *testing.T) {
 func TestCompletion(t *testing.T) {
 	s := newSandbox(t)
 	for args, want := range map[string]string{
-		"show acme-s":               "acme-staging acme-staging-ro",
-		"show acme ":                "",
-		"list --account ":           "dev staging prod",
-		"list --account prod,":      "prod,dev prod,staging",
-		"list --account prod,st":    "prod,staging",
-		"list --role A":             "AdminRole",
-		"list --login ":             "acme acme-backup",
-		"list --region ":            "eu-west-1",
-		"list --credentials st":     "static-keys",
-		"list --format ":            "jsonl json yaml table",
-		"grid --role R":             "ReadOnlyRole",
+		"show acme-s":              "acme-staging acme-staging-ro",
+		"show acme ":               "",
+		"list --account ":          "dev staging prod",
+		"list --account prod,":     "prod,dev prod,staging",
+		"list --account prod,st":   "prod,staging",
+		"list --role A":            "AdminRole",
+		"list --login ":            "acme acme-backup",
+		"list --region ":           "eu-west-1",
+		"list --credentials st":    "static-keys",
+		"list --format ":           "jsonl json yaml table",
+		"grid --role R":            "ReadOnlyRole",
 		"grid add --account dev,p": "dev,prod",
-		"grid add --login ":         "acme acme-backup",
-		"rm acme --repoint acme-b":  "acme-backup",
-		"accounts name p":           "prod",
+		"grid add --login ":        "acme acme-backup",
+		"rm acme --repoint acme-b": "acme-backup",
+		"accounts name p":          "prod",
 	} {
 		text, _ := s.exec(append([]string{"__complete"}, strings.Split(args, " ")...)...)
 		got, _, found := strings.Cut(text, ":4\n")

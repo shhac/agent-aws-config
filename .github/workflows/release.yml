@@ -1,0 +1,24 @@
+# Release on a v* tag push: the shared workflow cross-builds, publishes the
+# GitHub Release, and regenerates + pushes the Homebrew formula. To release:
+#   git tag vX.Y.Z && git push origin vX.Y.Z
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  release:
+    uses: shhac/homebrew-tap/.github/workflows/go-release.yml@main
+    permissions:
+      contents: write
+    secrets: inherit
+    with:
+      name: agent-aws-config
+      desc: "Manage AWS profiles in ~/.aws/config and ~/.aws/credentials"
+      formula_class: AgentAwsConfig
+      help_match: "Manage AWS profiles in ~/.aws/config and ~/.aws/credentials"
+      # Pinned because the shared workflow's detection looks for LICENSE, and
+      # this repo's file is LICENCE.md.
+      license: LicenseRef-PolyForm-Perimeter-1.0.0

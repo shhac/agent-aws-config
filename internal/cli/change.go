@@ -18,8 +18,9 @@ func addApplyFlag(cmd *cobra.Command, apply *bool) {
 	cmd.Flags().BoolVar(apply, "apply", false, "Make the change instead of previewing it")
 }
 
-// change plans an edit and then previews or applies it.
-func (a *App) change(apply bool, plan func(view) (edit.Plan, error)) error {
+// change plans an edit and then previews or applies it. idle is what to say when
+// there is nothing to do.
+func (a *App) change(apply bool, idle string, plan func(view) (edit.Plan, error)) error {
 	v, err := a.load()
 	if err != nil {
 		return err
@@ -28,7 +29,10 @@ func (a *App) change(apply bool, plan func(view) (edit.Plan, error)) error {
 	if err != nil {
 		return err
 	}
-	return a.carryOut(apply, v.snapshot, p, store.Change{Files: p.Files})
+	if p.Summary == "" {
+		return a.nothingToDo(idle)
+	}
+	return a.carryOut(apply, v.snapshot, p)
 }
 
 type fileChange struct {
@@ -50,16 +54,13 @@ type changeRecord struct {
 	Hint    string       `json:"hint,omitempty"`
 }
 
-func (a *App) carryOut(apply bool, snapshot store.Snapshot, plan edit.Plan, change store.Change) error {
-	record := changeRecord{Applied: apply, Summary: plan.Summary, Files: a.fileChanges(snapshot, change), Notes: plan.Notes}
-	if plan.Reordered {
-		record.Files = a.orderChanges(snapshot, change)
-	}
+func (a *App) carryOut(apply bool, snapshot store.Snapshot, plan edit.Plan, forget ...string) error {
+	record := changeRecord{Applied: apply, Summary: plan.Summary, Files: a.fileChanges(snapshot, plan), Notes: plan.Notes}
 	if !apply {
 		record.Hint = nothingWritten
 		return a.printChange(record)
 	}
-	backup, err := a.Store.Apply(snapshot, change)
+	backup, err := a.Store.Apply(snapshot, store.Change{Files: plan.Files, Private: plan.Private, Forget: forget})
 	if err != nil {
 		return err
 	}
@@ -67,13 +68,17 @@ func (a *App) carryOut(apply bool, snapshot store.Snapshot, plan edit.Plan, chan
 	return a.printChange(record)
 }
 
-func (a *App) fileChanges(snapshot store.Snapshot, change store.Change) []fileChange {
+func (a *App) fileChanges(snapshot store.Snapshot, plan edit.Plan) []fileChange {
 	before := snapshot.Files()
 	var out []fileChange
 	for _, file := range profile.BothFiles {
-		old := snapshot.Get(file)
-		c := fileChange{File: a.tilde(old.Path), lines: store.Diff(before.Get(file), change.Files.Get(file))}
-		if slices.Contains(change.Private, file) {
+		old, updated := snapshot.Get(file), plan.Files.Get(file)
+		if moved(updated) {
+			out = append(out, fileChange{File: a.tilde(old.Path), Order: newOrder(before.Get(file), updated)})
+			continue
+		}
+		c := fileChange{File: a.tilde(old.Path), lines: store.Diff(before.Get(file), updated)}
+		if slices.Contains(plan.Private, file) {
 			c.Mode = fmt.Sprintf("%04o → 0600", old.Mode)
 		}
 		if len(c.lines) == 0 && c.Mode == "" {
@@ -85,18 +90,6 @@ func (a *App) fileChanges(snapshot store.Snapshot, change store.Change) []fileCh
 		}
 		c.Diff = strings.Join(text, "\n")
 		out = append(out, c)
-	}
-	return out
-}
-
-func (a *App) orderChanges(snapshot store.Snapshot, change store.Change) []fileChange {
-	before := snapshot.Files()
-	var out []fileChange
-	for _, file := range profile.BothFiles {
-		old, updated := before.Get(file), change.Files.Get(file)
-		if old.String() != updated.String() {
-			out = append(out, fileChange{File: a.tilde(snapshot.Get(file).Path), Order: newOrder(old, updated)})
-		}
 	}
 	return out
 }
@@ -155,7 +148,7 @@ func (a *App) renameCommand() *cobra.Command {
 		Args:              cobra.ExactArgs(2),
 		ValidArgsFunction: a.completeProfiles(),
 		RunE: func(_ *cobra.Command, args []string) error {
-			return a.change(apply, func(v view) (edit.Plan, error) {
+			return a.change(apply, "", func(v view) (edit.Plan, error) {
 				return edit.Rename(v.snapshot.Files(), args[0], args[1])
 			})
 		},
@@ -173,7 +166,7 @@ func (a *App) removeCommand() *cobra.Command {
 		Args:              cobra.ExactArgs(1),
 		ValidArgsFunction: a.completeProfiles(),
 		RunE: func(_ *cobra.Command, args []string) error {
-			return a.change(apply, func(v view) (edit.Plan, error) {
+			return a.change(apply, "", func(v view) (edit.Plan, error) {
 				return edit.Remove(v.snapshot.Files(), args[0], options)
 			})
 		},
@@ -197,7 +190,7 @@ func (a *App) loginCommand() *cobra.Command {
 		Args:              cobra.ExactArgs(1),
 		ValidArgsFunction: a.completeProfiles(),
 		RunE: func(_ *cobra.Command, args []string) error {
-			return a.change(apply, func(v view) (edit.Plan, error) {
+			return a.change(apply, "", func(v view) (edit.Plan, error) {
 				return edit.ReplaceMFA(v.snapshot.Files(), args[0], serial, from)
 			})
 		},

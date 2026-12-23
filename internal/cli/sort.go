@@ -7,7 +7,6 @@ import (
 
 	"github.com/shhac/agent-aws-config/internal/edit"
 	"github.com/shhac/agent-aws-config/internal/ini"
-	"github.com/shhac/agent-aws-config/internal/store"
 )
 
 func (a *App) sortCommand() *cobra.Command {
@@ -17,18 +16,7 @@ func (a *App) sortCommand() *cobra.Command {
 		Short: "Put default first, then the other profiles in alphabetical order",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			v, err := a.load()
-			if err != nil {
-				return err
-			}
-			plan, err := edit.Sort(v.snapshot.Files())
-			if err != nil {
-				return err
-			}
-			if plan.Summary == "" {
-				return a.nothingToDo("Already sorted.")
-			}
-			return a.carryOut(apply, v.snapshot, plan, store.Change{Files: plan.Files})
+			return a.change(apply, "Already sorted.", func(v view) (edit.Plan, error) { return edit.Sort(v.snapshot.Files()) })
 		},
 	}
 	addApplyFlag(cmd, &apply)
@@ -40,6 +28,14 @@ func (a *App) sortCommand() *cobra.Command {
 type place struct {
 	Section string `json:"section"`
 	Was     int    `json:"was"`
+}
+
+// moved reports whether any section changed places with another. Only sorting does
+// that, and it changes nothing else, so the new order is the whole change. Added
+// sections have no line of their own.
+func moved(after *ini.Document) bool {
+	kept := slices.DeleteFunc(after.Sections(), func(s *ini.Section) bool { return s.Line() == 0 })
+	return !slices.IsSortedFunc(kept, func(a, b *ini.Section) int { return a.Line() - b.Line() })
 }
 
 func newOrder(before, after *ini.Document) []place {

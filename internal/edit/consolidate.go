@@ -22,15 +22,15 @@ func Consolidate(files profile.Files) (Plan, error) {
 			changed = append(changed, p.Name)
 		}
 	}
+	if len(changed) == 0 {
+		return Plan{Files: set.Files}, nil
+	}
 	plan, err := finish(set, Plan{
 		Summary: fmt.Sprintf("%s to tidy: %s", count(len(changed), "profile"), list(changed)),
 		Done:    fmt.Sprintf("tidied %s: %s", count(len(changed), "profile"), list(changed)),
 	})
 	if err != nil {
 		return Plan{}, err
-	}
-	if len(changed) == 0 {
-		plan.Summary, plan.Done = "", ""
 	}
 	return plan, sameBehaviour(files, plan.Files)
 }

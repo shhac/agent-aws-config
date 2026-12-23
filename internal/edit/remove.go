@@ -51,22 +51,27 @@ func Remove(files profile.Files, name string, options RemoveOptions) (Plan, erro
 // so that they can't take effect later. The profiles holding them are kept.
 func forgetIdleReferences(set *profile.Set, name string, doomed []*profile.Profile) []string {
 	var notes []string
-	for _, p := range set.Referrers(name) {
-		if slices.Contains(doomed, p) {
+	for _, p := range set.All() {
+		if slices.Contains(doomed, p) || !forget(p, name) {
 			continue
-		}
-		for _, section := range p.Sections() {
-			if source, ok := section.Get(profile.SourceProfile); ok && source.Text() == name {
-				section.Delete(profile.SourceProfile)
-			}
-			process, ok := section.Get(profile.CredentialProcess)
-			if ok && slices.Contains(profile.ParseCommand(process.Text()).Names(p.Name), name) {
-				section.Delete(profile.CredentialProcess)
-			}
 		}
 		notes = append(notes, fmt.Sprintf("the AWS CLI ignored a mention of %s in %s, so that line was dropped; check %s if you use it with aws-vault", name, p.Name, p.Name))
 	}
 	return notes
+}
+
+func forget(p *profile.Profile, name string) bool {
+	changed := false
+	for _, section := range p.Sections() {
+		if source, ok := section.Get(profile.SourceProfile); ok && source.Text() == name {
+			changed = section.Delete(profile.SourceProfile)
+		}
+		process, ok := section.Get(profile.CredentialProcess)
+		if ok && slices.Contains(profile.ParseCommand(process.Text()).Names(p.Name), name) {
+			changed = section.Delete(profile.CredentialProcess)
+		}
+	}
+	return changed
 }
 
 func removeAndRepoint(set *profile.Set, target *profile.Profile, login string) (Plan, error) {
@@ -93,7 +98,7 @@ func removeAndRepoint(set *profile.Set, target *profile.Profile, login string) (
 		}
 		setMFA(p, serial)
 	}
-	for _, p := range set.Referrers(target.Name) {
+	for _, p := range set.All() {
 		redirect(p, target.Name, login)
 	}
 	drop(set, target)

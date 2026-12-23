@@ -46,12 +46,6 @@ func (s *Set) Users(name string) []*Profile {
 	return s.filter(func(p *Profile) bool { return p.Name != name && p.uses(name) })
 }
 
-// Referrers also includes profiles whose mention of the name has no effect,
-// because the other file overrides it or because they have no role.
-func (s *Set) Referrers(name string) []*Profile {
-	return s.filter(func(p *Profile) bool { return p.Name != name && p.refersTo(name) })
-}
-
 func (s *Set) filter(keep func(*Profile) bool) []*Profile {
 	return slices.DeleteFunc(s.All(), func(p *Profile) bool { return !keep(p) })
 }
@@ -62,18 +56,6 @@ func (p *Profile) uses(name string) bool {
 		return p.Login() == name
 	case FromVault, FromProcess:
 		return slices.Contains(ParseCommand(p.Get(CredentialProcess)).Names(p.Name), name)
-	}
-	return false
-}
-
-func (p *Profile) refersTo(name string) bool {
-	for _, section := range p.Sections() {
-		if source, ok := section.Get(SourceProfile); ok && source.Text() == name {
-			return true
-		}
-		if process, ok := section.Get(CredentialProcess); ok && slices.Contains(ParseCommand(process.Text()).Names(p.Name), name) {
-			return true
-		}
 	}
 	return false
 }

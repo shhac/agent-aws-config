@@ -7,7 +7,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/shhac/agent-aws-config/internal/edit"
-	"github.com/shhac/agent-aws-config/internal/store"
 )
 
 func (a *App) keysCommand() *cobra.Command {
@@ -50,7 +49,7 @@ func (a *App) importKeys(ctx context.Context, login string, apply, replace bool)
 			plan.Notes = append(plan.Notes, note)
 		}
 	}
-	return a.carryOut(apply, v.snapshot, plan, store.Change{Files: plan.Files, Forget: []string{keys.Secret}})
+	return a.carryOut(apply, v.snapshot, plan, keys.Secret)
 }
 
 // storeKeys puts the keys in aws-vault before anything is removed from the

@@ -12,7 +12,7 @@ import (
 	"github.com/shhac/agent-aws-config/internal/profile"
 )
 
-// Plan is a proposed change.
+// Plan is a proposed change. An empty Summary means there is nothing to do.
 type Plan struct {
 	Files   profile.Files
 	Summary string
@@ -20,8 +20,8 @@ type Plan struct {
 	Done string
 	// Notes are things the change does not cover that the person should know.
 	Notes []string
-	// Reordered is whether sections moved, and nothing else changed.
-	Reordered bool
+	// Private are files to restrict to their owner.
+	Private []profile.File
 }
 
 func agentError(format string, args ...any) *output.Error {

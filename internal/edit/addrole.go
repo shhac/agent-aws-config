@@ -44,7 +44,7 @@ func AddRole(files profile.Files, chosen map[string]string, request AddRoleReque
 			skipped = append(skipped, fmt.Sprintf("%s already covers %s", existing.Name, account.Name))
 			continue
 		}
-		name, err := newName(set, chosen, account, role, request)
+		name, err := newName(set, account, role, request)
 		if err != nil {
 			return Plan{}, err
 		}
@@ -139,10 +139,10 @@ func findRole(set *profile.Set, login string, role profile.Role) *profile.Profil
 	return nil
 }
 
-func newName(set *profile.Set, chosen map[string]string, account profile.Account, role profile.Role, request AddRoleRequest) (string, error) {
+func newName(set *profile.Set, account profile.Account, role profile.Role, request AddRoleRequest) (string, error) {
 	name := strings.NewReplacer("{account}", account.Name, "{role}", role.Name(), "{login}", request.Login).Replace(request.Name)
 	if request.Name == "" {
-		name = nameLikeSibling(set, chosen, account, role, request.Login)
+		name = nameLikeSibling(set, account, role, request.Login)
 	}
 	if name == "" {
 		return "", agentError("no %s profile through %s to copy a name from", role.Name(), request.Login).
@@ -157,8 +157,8 @@ func newName(set *profile.Set, chosen map[string]string, account profile.Account
 
 // nameLikeSibling takes a profile for the same role and login in another account
 // and swaps that account's word for this one's.
-func nameLikeSibling(set *profile.Set, chosen map[string]string, account profile.Account, role profile.Role, login string) string {
-	for _, other := range set.Accounts(chosen) {
+func nameLikeSibling(set *profile.Set, account profile.Account, role profile.Role, login string) string {
+	for _, other := range set.Accounts(nil) {
 		if other.ID == account.ID {
 			continue
 		}

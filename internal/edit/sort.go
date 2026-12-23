@@ -43,10 +43,9 @@ func Sort(files profile.Files) (Plan, error) {
 		notes = []string{count(loose, "comment") + " with a blank line on both sides stayed with the entry above, so check any that were headings"}
 	}
 	plan, err := finish(set, Plan{
-		Summary:   count(len(sorted), "file") + " to sort: " + list(sorted),
-		Done:      "sorted " + count(len(sorted), "file") + ": " + list(sorted),
-		Notes:     notes,
-		Reordered: true,
+		Summary: count(len(sorted), "file") + " to sort: " + list(sorted),
+		Done:    "sorted " + count(len(sorted), "file") + ": " + list(sorted),
+		Notes:   notes,
 	})
 	if err != nil {
 		return Plan{}, err

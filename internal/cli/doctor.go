@@ -24,7 +24,7 @@ func (a *App) doctorCommand() *cobra.Command {
 				return output.New("--apply needs --fix", output.FixableByAgent)
 			}
 			if fix {
-				return a.fix(apply)
+				return a.change(apply, "Nothing to fix.", func(v view) (edit.Plan, error) { return planFix(v.snapshot) })
 			}
 			return a.diagnose()
 		},
@@ -97,36 +97,21 @@ func (a *App) printFindings(findings []doctor.Finding) {
 	_, _ = fmt.Fprintln(a.Out, summary)
 }
 
-func (a *App) fix(apply bool) error {
-	v, err := a.load()
-	if err != nil {
-		return err
-	}
-	plan, private, err := planFix(v.snapshot)
-	if err != nil {
-		return err
-	}
-	if plan.Summary == "" {
-		return a.nothingToDo("Nothing to fix.")
-	}
-	return a.carryOut(apply, v.snapshot, plan, store.Change{Files: plan.Files, Private: private})
-}
-
-// planFix also lists the files to make private. That goes by what they will
-// hold, since tidying can move a secret from one to the other.
-func planFix(snapshot store.Snapshot) (edit.Plan, []profile.File, error) {
+// planFix decides which files to make private by what they will hold, since
+// tidying can move a secret from one to the other.
+func planFix(snapshot store.Snapshot) (edit.Plan, error) {
 	plan, err := edit.Consolidate(snapshot.Files())
 	if err != nil {
 		if len(doctor.Exposed(snapshot, snapshot.Files())) == 0 {
-			return edit.Plan{}, nil, err
+			return edit.Plan{}, err
 		}
 		// A file too broken to edit can still be made private.
 		plan = edit.Plan{Files: snapshot.Files(), Notes: []string{"nothing else can be tidied yet: " + err.Error()}}
 	}
-	private := doctor.Exposed(snapshot, plan.Files)
-	plan.Summary = joinSentences(privacy("to make private", private), plan.Summary)
-	plan.Done = joinSentences(privacy("made private", private), plan.Done)
-	return plan, private, nil
+	plan.Private = doctor.Exposed(snapshot, plan.Files)
+	plan.Summary = joinSentences(privacy("to make private", plan.Private), plan.Summary)
+	plan.Done = joinSentences(privacy("made private", plan.Private), plan.Done)
+	return plan, nil
 }
 
 func (a *App) nothingToDo(message string) error {

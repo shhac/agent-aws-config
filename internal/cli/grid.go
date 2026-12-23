@@ -144,7 +144,7 @@ func (a *App) gridAddCommand() *cobra.Command {
 		Args:    cobra.NoArgs,
 		Example: "  agent-aws-config grid add --role ReadOnlyRole --account dev,prod --login acme",
 		RunE: func(*cobra.Command, []string) error {
-			return a.change(apply, func(v view) (edit.Plan, error) {
+			return a.change(apply, "", func(v view) (edit.Plan, error) {
 				return edit.AddRole(v.snapshot.Files(), v.chosen, request)
 			})
 		},

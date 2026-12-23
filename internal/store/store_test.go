@@ -293,3 +293,26 @@ func TestBrokenLinkIsNotReplaced(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+func TestASecondChangeWaitsForTheFirst(t *testing.T) {
+	first := newStore(t)
+	second := first
+	snapshot := load(t, first)
+	result := make(chan error, 1)
+	first.beforeWrite = func(file profile.File) {
+		if file != profile.Credentials {
+			return
+		}
+		go func() {
+			_, err := second.Apply(snapshot, both("[late]\n", "[late]\n"))
+			result <- err
+		}()
+		time.Sleep(50 * time.Millisecond)
+	}
+	if _, err := first.Apply(snapshot, both("[new]\n", "[new]\n")); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-result; err == nil || !strings.Contains(err.Error(), "changed while") {
+		t.Errorf("got %v", err)
+	}
+}

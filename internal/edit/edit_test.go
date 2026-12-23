@@ -287,3 +287,24 @@ func TestNothingIsAddedToConfigsDefault(t *testing.T) {
 	plan, err = Remove(files(config, "[default]\n"+role), "l", RemoveOptions{Repoint: "m"})
 	check(t, plan, err, "[default]\nsource_profile = m\n[profile m]\nmfa_serial = m\n", "[default]\n"+role+"mfa_serial = m\n")
 }
+
+func TestRemoveDropsOnlyTheLineThatNamesTheProfile(t *testing.T) {
+	const keys = "aws_access_key_id = k\naws_secret_access_key = s\n"
+	plan, err := Remove(files("[profile a]\n[profile k]\ncredential_process = aws x --profile a\n", "[k]\n"+keys), "a", RemoveOptions{})
+	check(t, plan, err, "[profile k]\n", "[k]\n"+keys)
+	plan, err = Remove(files("[profile a]\n[profile k]\nsource_profile = a\ncredential_process = aws x --profile other\n", ""), "a", RemoveOptions{})
+	check(t, plan, err, "[profile k]\ncredential_process = aws x --profile other\n", "")
+}
+
+func TestReplaceMFARefusesAUselessSerial(t *testing.T) {
+	before := files("[profile a]\nmfa_serial = one\n", "")
+	_, err := ReplaceMFA(before, "a", "new\nregion = x", "")
+	refused(t, err, "not an MFA serial")
+	_, err = ReplaceMFA(before, "a", "one", "")
+	refused(t, err, "already uses")
+}
+
+func TestImportingDefaultFromConfigLeavesNothingToInherit(t *testing.T) {
+	plan, _, err := ImportKeys(files("[default]\nregion = r\naws_access_key_id = k\naws_secret_access_key = s\n", ""), "default")
+	check(t, plan, err, "[default]\nregion = r\n", "[default]\ncredential_process = "+VaultProcess("default")+"\n")
+}

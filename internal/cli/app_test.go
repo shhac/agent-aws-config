@@ -382,3 +382,41 @@ func TestFixKeepsAMovedSecretPrivate(t *testing.T) {
 		t.Errorf("mode %o\n%s", info.Mode().Perm(), text)
 	}
 }
+
+func TestShowHidesSecretsInTheLosingCopyToo(t *testing.T) {
+	s := newSandbox(t)
+	s.write("config", "[profile two]\naws_secret_access_key = hunter1\ncredential_process = tool --token hunter2\nregion = a\n")
+	s.write("credentials", "[two]\naws_secret_access_key = hunter3\ncredential_process = tool --token hunter4\nregion = b\n")
+	for _, format := range []string{"table", "json", "jsonl", "yaml"} {
+		if text := s.mustRun("show", "two", "--format", format); strings.Contains(text, "hunter") || !strings.Contains(text, "tool --token") {
+			t.Errorf("%s:\n%s", format, text)
+		}
+	}
+}
+
+func TestKeysImportFinishesWhenTheVaultAlreadyHasThem(t *testing.T) {
+	s := newSandbox(t)
+	s.vault["acme"] = [2]string{"AKIAEXAMPLEACME00001", acmeSecret}
+	if text := s.mustRun("keys", "import", "acme", "--apply"); !strings.Contains(text, "already held") {
+		t.Errorf("got %s", text)
+	}
+	if strings.Contains(s.read("credentials"), acmeSecret) || len(s.vault) != 1 {
+		t.Errorf("the secret is still in the file, or the vault changed: %d entries", len(s.vault))
+	}
+}
+
+func TestNewReadsTheFilesAWSWould(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	for _, c := range [][4]string{
+		{"", "", filepath.Join(home, ".aws", "config"), filepath.Join(home, ".aws", "credentials")},
+		{"/x/one", "/x/two", "/x/one", "/x/two"},
+		{"~/one", "~/two", filepath.Join(home, "one"), filepath.Join(home, "two")},
+	} {
+		t.Setenv("AWS_CONFIG_FILE", c[0])
+		t.Setenv("AWS_SHARED_CREDENTIALS_FILE", c[1])
+		if s := New("test").Store; s.ConfigPath != c[2] || s.CredentialsPath != c[3] {
+			t.Errorf("%q %q: got %s and %s", c[0], c[1], s.ConfigPath, s.CredentialsPath)
+		}
+	}
+}

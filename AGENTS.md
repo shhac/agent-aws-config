@@ -37,8 +37,8 @@ make test-integration   # needs aws and aws-vault; uses throwaway files only
   `secret.Value`. There is no flag to reveal them.
 - **Edits are planned in `internal/edit` and written only by `store.Apply`.**
   Every occurrence is updated in both files, including a losing copy.
-- **`doctor --fix` never changes how a profile resolves.** `Consolidate` checks this
-  on each run, and a fuzz test covers it.
+- **`doctor --fix` and `sort` never change how a profile resolves.** `sameBehaviour`
+  checks this on each run, and fuzz tests cover it.
 - **Never add a setting to `[default]` in `config`.** `aws-vault` applies it to every
   profile. Changes have to hold for `aws-vault` as well as the AWS CLI.
 - **A `credential_process` that runs `aws-vault` on its own profile needs

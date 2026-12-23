@@ -145,6 +145,9 @@ that role. For the same reason, `keys import default` writes its
 A profile that names itself as `source_profile` isn't reported. That is how to stop
 `aws-vault` using the `source_profile` in `[default]`.
 
+Unused logins and duplicates are notes that `--fix` leaves alone, because a login
+can be used directly and a second name can be deliberate.
+
 ### `grid`
 
 ```
@@ -318,8 +321,8 @@ already stored, they may be the only copy of the live ones, so the import stops.
 `--replace` continues, after saving the old ones in `aws-vault` under a new name.
 
 Some profiles can't be imported, and are refused with the reason: temporary keys
-with a session token, a profile with both keys and a role, or one with a second
-source of credentials.
+with a session token, a profile with both keys and a role, one with a second source
+of credentials, or a name that would need quoting inside `credential_process`.
 
 ### `accounts`
 
@@ -338,9 +341,13 @@ The AWS files hold only account IDs. A name is inferred from the word that an
 account's profiles share and other accounts' profiles don't. `accounts name`
 overrides it, stored in `~/.config/agent-aws-config/config.json`.
 
+A name can be chosen before any profile uses the account, and `grid add` then
+accepts it. It can't be one that another account has, or look like an account ID,
+since either could send a change to the wrong account.
+
 ## Safe writes
 
-Without `--apply`, a changing command prints a diff and stops. With it:
+Without `--apply`, a changing command prints a preview and stops. With it:
 
 1. Stop if either file changed since it was read.
 2. Copy both files to `~/.local/state/agent-aws-config/backups/<time>/`, readable only by you.
@@ -397,6 +404,14 @@ Checked against AWS CLI v2 and `aws-vault` 7.19 using synthetic files:
 - **`aws-vault` reads only `config`, and `[default]` there applies to every
   profile.** A profile without its own `role_arn` or `source_profile` gets the
   default's. The AWS CLI has no such inheritance.
+- **`source_profile` supplies credentials and nothing else.** The AWS CLI doesn't
+  take `region` or `mfa_serial` from it, so each profile needs its own.
+- **Order doesn't matter.** Both tools read the whole file and look profiles up by
+  name, so a login can come after the profiles that use it.
+- **`web_identity_token_file` beats `source_profile`** when a role has both.
+- **A role can name its own profile as `source_profile` only if that profile holds
+  access keys.** Otherwise the AWS CLI reports a loop.
+- **`aws login` writes to `[default]` unless given `--profile`.**
 - **Indentation has meaning.** A line indented further than the setting above it
   is part of that setting, even if it looks like a section header.
 - **`region: eu-west-1` and `REGION = eu-west-1` both work.**
@@ -418,9 +433,13 @@ freely, and `--apply` is for after the person has agreed to the diff.
 | `lib-agent-output` | Structured output, errors and redaction |
 | `aws-vault` | Holding keys. Needed only for `keys import` |
 
-## Not planned for the first version
+## Not planned
 
 - **An MCP server.** An agent with a shell can use the CLI and the skill.
 - **A terminal UI.** The grid would suit one, but the commands come first.
+- **Making profiles self-contained.** Each would need its own copy of the login's
+  access keys, and a browser login has none to copy.
+- **Factoring shared settings into parent profiles.** The AWS CLI has no way to
+  inherit them. Chaining through another role would also limit sessions to an hour.
 - **Calling AWS.** Everything works offline, so `agent-aws-config` can't tell you whether a
   role exists or whether you may assume it.

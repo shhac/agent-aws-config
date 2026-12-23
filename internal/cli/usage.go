@@ -14,11 +14,11 @@ READ:
   list                                        Profiles, with account, role and credential source
     [--login L] [--account A,B] [--role R] [--region R] [--credentials static-keys]
   show <profile>                              Effective settings, which file each is from, role chain
-  doctor                                      Problems in either file; exits 1 if any is an ERROR
+  doctor                                      Problems and notes; exits 1 if any is an ERROR
   grid [--login L] [--role R] [--account A,B] Which login, role and account combinations have a profile
   accounts                                    Account IDs and names
 
-CHANGE (each previews a diff; add --apply to write):
+CHANGE (each previews first; add --apply to write):
   doctor --fix                                Fixes that don't change how any profile behaves
   grid add --role R --account A,B --login L [--name PATTERN] [--region R]
   sort                                        default first, then alphabetical; changes only the order
@@ -30,8 +30,9 @@ CHANGE (each previews a diff; add --apply to write):
 SETTINGS (written straight away; doesn't touch the AWS files):
   accounts name <account> <name> | --clear
 
-WORDS: a login is a profile that others name as source_profile. Accounts can be
-  given by name or 12-digit ID.
+WORDS: a login is a profile that others name as source_profile. It supplies their
+  credentials and nothing else, so each profile needs its own region and
+  mfa_serial. Accounts can be given by name or 12-digit ID.
 
 FILTERS: commas mean "or", and different flags must all match. A value that no
   profile has is an error that lists the valid ones.

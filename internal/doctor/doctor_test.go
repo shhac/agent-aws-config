@@ -47,6 +47,7 @@ func TestCheck(t *testing.T) {
 		{"idle source", "[profile a]\nsource_profile = b\n[profile b]\n", "", "INFO unused-source a"},
 		{"unused login", "[default]\n" + chain + "[profile l]\n" + login + "[profile spare]\n" + login, "", "INFO unused-login spare"},
 		{"unused login in aws-vault", "[default]\n" + chain + "[profile l]\n" + login + "[profile spare]\n" + vaulted + "spare\n[profile bridge]\ncredential_process = aws-vault export l\n", "", "INFO unused-login spare"},
+		{"default is never an unused login", "[default]\n" + login + "[profile l]\n" + login + "[profile a]\n" + chain, "", ""},
 		{"logins used directly", "[profile a]\n" + login + "[profile b]\n" + login, "", ""},
 		{"login that only aws-vault follows", "[default]\n" + chain + "[profile l]\n" + login + "[profile m]\n" + login + "[profile v]\nsource_profile = m\n", "", "INFO unused-source v"},
 		{"duplicates", "[default]\noutput = json\n" + chain + "[profile l]\n" + login + "[profile a]\n" + chain, "", "INFO duplicate default,a"},

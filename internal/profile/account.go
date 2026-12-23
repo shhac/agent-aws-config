@@ -51,21 +51,18 @@ func (s *Set) Accounts(chosen map[string]string) []Account {
 // inferName finds the word that most of an account's profiles share and no other
 // account's profile uses.
 func inferName(accounts []Account, index int) string {
-	elsewhere := map[string]bool{}
+	own := wordCounts(accounts[index].Profiles)
 	for i, a := range accounts {
 		if i == index {
 			continue
 		}
 		for word := range wordCounts(a.Profiles) {
-			elsewhere[word] = true
+			delete(own, word)
 		}
 	}
-	counts := wordCounts(accounts[index].Profiles)
 	best := 0
-	for word, n := range counts {
-		if !elsewhere[word] {
-			best = max(best, n)
-		}
+	for _, n := range own {
+		best = max(best, n)
 	}
 	named := slices.DeleteFunc(slices.Clone(accounts[index].Profiles), func(p *Profile) bool { return p.Name == Default })
 	if best*2 <= len(named) {
@@ -74,7 +71,7 @@ func inferName(accounts []Account, index int) string {
 	for _, p := range named {
 		var shared []string
 		for _, word := range words(p.Name) {
-			if !elsewhere[word] && counts[word] == best && !slices.Contains(shared, word) {
+			if own[word] == best && !slices.Contains(shared, word) {
 				shared = append(shared, word)
 			}
 		}

@@ -207,16 +207,21 @@ func unchanged(old File) error {
 		WithHint("run the command again to work from the new contents")
 }
 
+func followLinks(path string) (string, error) {
+	target, err := filepath.EvalSymlinks(path)
+	if !errors.Is(err, fs.ErrNotExist) {
+		return target, err
+	}
+	if _, err := os.Lstat(path); err == nil {
+		return "", output.Newf(output.FixableByHuman, "%s is a link to a file that doesn't exist", path)
+	}
+	return path, nil
+}
+
 // replace swaps in new contents in one step. It follows symlinks, so a file
 // managed by a dotfiles repository stays linked to it.
 func replace(path, text string, mode fs.FileMode) error {
-	target, err := filepath.EvalSymlinks(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		if _, linkErr := os.Lstat(path); linkErr == nil {
-			return output.Newf(output.FixableByHuman, "%s is a link to a file that doesn't exist", path)
-		}
-		target, err = path, nil
-	}
+	target, err := followLinks(path)
 	if err != nil {
 		return err
 	}

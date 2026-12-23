@@ -8,28 +8,10 @@ import "slices"
 // comment that stands apart from any header, since that might have been a heading
 // for the sections below it.
 func (d *Document) Reorder(order []*Section) (loose int) {
-	eol := d.eol()
-	above := map[*Section][]string{}
-	gaps := make([][]string, len(d.sections))
-	previous := &d.preamble
-	for i, s := range d.sections {
-		*previous, above[s] = splitTouchingComments(*previous)
-		if i > 0 {
-			d.sections[i-1].body, gaps[i-1] = splitTrailingBlanks(*previous)
-		}
-		previous = &s.body
-	}
-	end := len(d.sections) - 1
-	last := d.sections[end]
-	last.header = withEOL(last.header, eol)
-	last.body, gaps[end] = splitTrailingBlanks(last.body)
-	if n := len(last.body); n > 0 {
-		last.body[n-1] = withEOL(last.body[n-1], eol)
-	}
-
-	previous = &d.preamble
+	above, gaps := d.detach()
+	eol, end := d.eol(), len(order)-1
+	d.preamble = append(d.preamble, above[order[0]]...)
 	for i, s := range order {
-		*previous = append(*previous, above[s]...)
 		if len(s.trailingComments()) > 0 {
 			loose++
 		}
@@ -38,10 +20,32 @@ func (d *Document) Reorder(order []*Section) (loose int) {
 			gaps[i] = []string{eol}
 		}
 		s.body = append(s.body, gaps[i]...)
-		previous = &s.body
+		if i < end {
+			s.body = append(s.body, above[order[i+1]]...)
+		}
 	}
 	d.sections = slices.Clone(order)
 	return loose
+}
+
+// detach takes the sections apart: the comments above each header, and the blank
+// lines after each section. The last line gets a line ending, as it may not stay
+// last.
+func (d *Document) detach() (above map[*Section][]string, gaps [][]string) {
+	above, gaps = map[*Section][]string{}, make([][]string, len(d.sections))
+	d.preamble, above[d.sections[0]] = splitTouchingComments(d.preamble)
+	for i, s := range d.sections {
+		if i+1 < len(d.sections) {
+			s.body, above[d.sections[i+1]] = splitTouchingComments(s.body)
+		}
+		s.body, gaps[i] = splitTrailingBlanks(s.body)
+	}
+	last, eol := d.sections[len(d.sections)-1], d.eol()
+	last.header = withEOL(last.header, eol)
+	if n := len(last.body); n > 0 {
+		last.body[n-1] = withEOL(last.body[n-1], eol)
+	}
+	return above, gaps
 }
 
 // splitTouchingComments separates the comments directly above whatever follows.

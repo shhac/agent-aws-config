@@ -142,13 +142,8 @@ func (d *Document) insertAt(index int, name string) *Section {
 		}
 		above.header = withEOL(above.header, eol)
 		above.body = separated(above.body, eol)
-	} else {
-		if len(d.preamble) > 0 {
-			d.preamble = separated(d.preamble, eol)
-		}
-		if hasNext {
-			added.body = []string{eol}
-		}
+	} else if len(d.preamble) > 0 {
+		d.preamble = separated(d.preamble, eol)
 	}
 	d.sections = slices.Insert(d.sections, index, added)
 	return added

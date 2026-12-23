@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/shhac/agent-aws-config/internal/edit"
+	"github.com/shhac/agent-aws-config/internal/ini"
 	"github.com/shhac/agent-aws-config/internal/profile"
 	"github.com/shhac/agent-aws-config/internal/store"
 )
@@ -140,65 +141,35 @@ func (a *App) printOrder(order []place) {
 	writeColumns(a.Out, rows)
 }
 
-func (a *App) renameCommand() *cobra.Command {
-	var apply bool
-	cmd := &cobra.Command{
-		Use:               "rename <old> <new>",
-		Short:             "Rename a profile and everything that refers to it",
-		Args:              cobra.ExactArgs(2),
-		ValidArgsFunction: a.completeProfiles(),
-		RunE: func(_ *cobra.Command, args []string) error {
-			return a.change(apply, "", func(v view) (edit.Plan, error) {
-				return edit.Rename(v.snapshot.Files(), args[0], args[1])
-			})
-		},
-	}
-	addApplyFlag(cmd, &apply)
-	return cmd
+// place is where a section ends up. A diff of moved blocks is unreadable, so a
+// change of order is shown as a list of these.
+type place struct {
+	Section string `json:"section"`
+	Was     int    `json:"was"`
 }
 
-func (a *App) removeCommand() *cobra.Command {
-	var apply bool
-	var options edit.RemoveOptions
-	cmd := &cobra.Command{
-		Use:               "rm <profile>",
-		Short:             "Remove a profile",
-		Args:              cobra.ExactArgs(1),
-		ValidArgsFunction: a.completeProfiles(),
-		RunE: func(_ *cobra.Command, args []string) error {
-			return a.change(apply, "", func(v view) (edit.Plan, error) {
-				return edit.Remove(v.snapshot.Files(), args[0], options)
-			})
-		},
-	}
-	cmd.Flags().BoolVar(&options.Cascade, "cascade", false, "Also remove every profile that depends on it")
-	cmd.Flags().StringVar(&options.Repoint, "repoint", "", "Move profiles that depend on it to this login")
-	_ = cmd.RegisterFlagCompletionFunc("repoint", a.completeWith(profileNames))
-	cmd.MarkFlagsMutuallyExclusive("cascade", "repoint")
-	addApplyFlag(cmd, &apply)
-	return cmd
+// moved reports whether any section changed places with another. Only sorting does
+// that, and it changes nothing else, so the new order is the whole change. Added
+// sections have no line of their own.
+func moved(after *ini.Document) bool {
+	kept := slices.DeleteFunc(after.Sections(), func(s *ini.Section) bool { return s.Line() == 0 })
+	return !slices.IsSortedFunc(kept, func(a, b *ini.Section) int { return a.Line() - b.Line() })
 }
 
-func (a *App) loginCommand() *cobra.Command {
-	cmd := &cobra.Command{Use: "login", Short: "Manage the profiles that others get credentials from"}
-	unknownSubcommand(cmd)
-	var apply bool
-	var serial, from string
-	replace := &cobra.Command{
-		Use:               "replace <login>",
-		Short:             "Move a login and its dependents to a new MFA device",
-		Args:              cobra.ExactArgs(1),
-		ValidArgsFunction: a.completeProfiles(),
-		RunE: func(_ *cobra.Command, args []string) error {
-			return a.change(apply, "", func(v view) (edit.Plan, error) {
-				return edit.ReplaceMFA(v.snapshot.Files(), args[0], serial, from)
-			})
-		},
+func newOrder(before, after *ini.Document) []place {
+	old := before.Sections()
+	var out []place
+	for _, s := range after.Sections() {
+		was := slices.IndexFunc(old, func(o *ini.Section) bool { return o.Line() == s.Line() })
+		out = append(out, place{Section: s.Name(), Was: was + 1})
 	}
-	replace.Flags().StringVar(&serial, "mfa-serial", "", "The new device's serial or ARN")
-	replace.Flags().StringVar(&from, "from", "", "The device to replace, if more than one is in use")
-	_ = replace.MarkFlagRequired("mfa-serial")
-	addApplyFlag(replace, &apply)
-	cmd.AddCommand(replace)
-	return cmd
+	return out
+}
+
+func (a *App) nothingToDo(message string) error {
+	if !a.table() {
+		return a.printRecord(changeRecord{Summary: message, Files: []fileChange{}})
+	}
+	_, _ = fmt.Fprintln(a.Out, message)
+	return nil
 }

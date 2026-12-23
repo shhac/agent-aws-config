@@ -47,18 +47,3 @@ func (d *Document) detach() (above map[*Section][]string, gaps [][]string) {
 	}
 	return above, gaps
 }
-
-// splitTouchingComments separates the comments directly above whatever follows.
-func splitTouchingComments(lines []string) (rest, comments []string) {
-	return splitEnd(lines, isComment)
-}
-
-func splitTrailingBlanks(lines []string) (rest, blanks []string) { return splitEnd(lines, isBlank) }
-
-func splitEnd(lines []string, matches func(string) bool) (rest, end []string) {
-	start := len(lines)
-	for start > 0 && matches(lines[start-1]) {
-		start--
-	}
-	return slices.Clone(lines[:start]), slices.Clone(lines[start:])
-}

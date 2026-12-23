@@ -1,135 +1,15 @@
 package cli
 
 import (
-	"bytes"
-	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/shhac/agent-aws-config/internal/settings"
 	"github.com/shhac/agent-aws-config/internal/shell"
-	"github.com/shhac/agent-aws-config/internal/store"
-	"github.com/shhac/agent-aws-config/internal/vault"
 )
-
-type sandbox struct {
-	t        *testing.T
-	home     string
-	vault    map[string][2]string
-	out, err bytes.Buffer
-
-	// vaultFails names a call that should fail, such as "add acme".
-	vaultFails string
-	// vaultCorrupts makes the vault store something other than it was given.
-	vaultCorrupts bool
-}
-
-func newSandbox(t *testing.T) *sandbox {
-	t.Helper()
-	s := &sandbox{t: t, home: t.TempDir(), vault: map[string][2]string{}}
-	for _, name := range []string{"config", "credentials"} {
-		data, err := os.ReadFile(filepath.Join("testdata", name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		s.write(name, string(data))
-	}
-	return s
-}
-
-func (s *sandbox) path(name string) string { return filepath.Join(s.home, ".aws", name) }
-
-func (s *sandbox) write(name, text string) {
-	s.t.Helper()
-	if err := os.MkdirAll(filepath.Join(s.home, ".aws"), 0o755); err != nil {
-		s.t.Fatal(err)
-	}
-	if err := os.WriteFile(s.path(name), []byte(text), 0o644); err != nil {
-		s.t.Fatal(err)
-	}
-}
-
-func (s *sandbox) read(name string) string {
-	s.t.Helper()
-	data, err := os.ReadFile(s.path(name))
-	if err != nil {
-		s.t.Fatal(err)
-	}
-	return string(data)
-}
-
-// fakeVault behaves like aws-vault for the calls this tool makes.
-func (s *sandbox) fakeVault(_ context.Context, env []string, args ...string) (string, error) {
-	entry := args[len(args)-1]
-	if s.vaultFails != "" && s.vaultFails == args[0]+" "+entry {
-		return "", errors.New("vault says no")
-	}
-	switch args[0] {
-	case "list":
-		names := []string{}
-		for name := range s.vault {
-			names = append(names, name)
-		}
-		return strings.Join(names, "\n"), nil
-	case "add":
-		s.vault[entry] = [2]string{strings.TrimPrefix(env[0], "AWS_ACCESS_KEY_ID="), strings.TrimPrefix(env[1], "AWS_SECRET_ACCESS_KEY=")}
-		if s.vaultCorrupts {
-			s.vault[entry] = [2]string{"corrupt", "corrupt"}
-		}
-		return "", nil
-	case "export":
-		keys, ok := s.vault[entry]
-		if !ok {
-			return "", errors.New("no entry")
-		}
-		return `{"Version":1,"AccessKeyId":"` + keys[0] + `","SecretAccessKey":"` + keys[1] + `"}`, nil
-	}
-	return "", errors.New("unexpected aws-vault " + args[0])
-}
-
-func (s *sandbox) app() *App {
-	s.out.Reset()
-	s.err.Reset()
-	state := filepath.Join(s.home, ".local", "state", appName)
-	return &App{
-		Store: store.Store{
-			ConfigPath: s.path("config"), CredentialsPath: s.path("credentials"), StateDir: state,
-			Now: func() time.Time { return time.Date(2026, 1, 2, 15, 4, 5, 0, time.UTC) },
-		},
-		Settings: settings.File{Dir: filepath.Join(s.home, ".config", appName)},
-		Vault:    vault.Vault{Run: s.fakeVault},
-		Out:      &s.out, Err: &s.err, Home: s.home, Version: "test",
-	}
-}
-
-// exec runs a command and returns everything printed.
-func (s *sandbox) exec(args ...string) (string, int) {
-	code := s.app().Run(args)
-	return s.out.String() + s.err.String(), code
-}
-
-// run is exec with the output a person would ask for.
-func (s *sandbox) run(args ...string) (string, int) {
-	if !slices.Contains(args, "--format") && !slices.Contains(args, "-f") {
-		args = append(slices.Clone(args), "--format", "table")
-	}
-	return s.exec(args...)
-}
-
-func (s *sandbox) mustRun(args ...string) string {
-	s.t.Helper()
-	text, code := s.run(args...)
-	if code != 0 {
-		s.t.Fatalf("%s: exit %d\n%s", strings.Join(args, " "), code, text)
-	}
-	return text
-}
 
 var example = regexp.MustCompile("(?s)```\n(\\$ agent-aws-config .*?)```")
 
@@ -163,11 +43,6 @@ func TestDesignDocExamples(t *testing.T) {
 		}
 	}
 }
-
-const (
-	acmeSecret   = "example/secret/for/acme/not/a/real/key01"
-	backupSecret = "example/secret/for/backup/not/a/real/k01"
-)
 
 func TestNoCommandPrintsASecret(t *testing.T) {
 	commands := [][]string{
@@ -257,42 +132,6 @@ func TestDoctorStillFixesPermissionsOnABrokenFile(t *testing.T) {
 	}
 }
 
-func TestKeysImport(t *testing.T) {
-	s := newSandbox(t)
-	s.mustRun("rename", "acme-dev", "acme-development", "--apply")
-	s.mustRun("keys", "import", "acme", "--apply")
-	if got := s.vault["acme"]; got != [2]string{"AKIAEXAMPLEACME00001", acmeSecret} {
-		t.Errorf("vault holds %v", got)
-	}
-	_ = filepath.WalkDir(s.home, func(path string, entry os.DirEntry, _ error) error {
-		if entry.IsDir() {
-			return nil
-		}
-		if data, _ := os.ReadFile(path); strings.Contains(string(data), acmeSecret) {
-			t.Errorf("%s still holds the secret", path)
-		}
-		return nil
-	})
-	if !strings.Contains(s.read("credentials"), backupSecret) {
-		t.Error("another login's keys were touched")
-	}
-}
-
-func TestKeysImportNeverOverwritesOtherKeys(t *testing.T) {
-	s := newSandbox(t)
-	live := [2]string{"AKIAEXAMPLELIVE12345", "live"}
-	s.vault["acme"] = live
-	before := s.read("credentials")
-	text, code := s.run("keys", "import", "acme", "--apply")
-	if code != 1 || !strings.Contains(text, "ending 2345 there") || s.vault["acme"] != live || s.read("credentials") != before {
-		t.Fatalf("exit %d, vault %v\n%s", code, s.vault, text)
-	}
-	s.mustRun("keys", "import", "acme", "--apply", "--replace")
-	if s.vault["acme-replaced-20260102T150405Z"] != live || s.vault["acme"][1] != acmeSecret {
-		t.Errorf("vault %v", s.vault)
-	}
-}
-
 func TestAccountsName(t *testing.T) {
 	s := newSandbox(t)
 	s.mustRun("accounts", "name", "prod", "production")
@@ -326,51 +165,6 @@ func TestErrorsAreClassified(t *testing.T) {
 	}
 }
 
-func TestKeysSurviveEveryVaultFailure(t *testing.T) {
-	live := [2]string{"AKIAEXAMPLELIVE12345", "live"}
-	const kept = "acme-replaced-20260102T150405Z"
-	for _, c := range []struct {
-		fails    string
-		corrupts bool
-		occupied bool
-	}{
-		{fails: "list --credentials"}, {fails: "add acme"}, {fails: "export acme"}, {corrupts: true},
-		{fails: "list --credentials", occupied: true}, {fails: "export acme", occupied: true},
-		{fails: "add " + kept, occupied: true}, {fails: "export " + kept, occupied: true},
-	} {
-		s := newSandbox(t)
-		s.vaultFails, s.vaultCorrupts = c.fails, c.corrupts
-		if c.occupied {
-			s.vault["acme"] = live
-		}
-		config, credentials := s.read("config"), s.read("credentials")
-		text, code := s.run("keys", "import", "acme", "--apply", "--replace")
-		if code != 1 || s.read("config") != config || s.read("credentials") != credentials {
-			t.Errorf("%+v: exit %d, or the files changed\n%s", c, code, text)
-		}
-		if c.occupied && s.vault["acme"] != live {
-			t.Errorf("%+v: the live key was lost", c)
-		}
-	}
-}
-
-func TestKeysImportWaitsForAnInterruptedChange(t *testing.T) {
-	s := newSandbox(t)
-	dir := filepath.Join(s.home, ".local", "state", appName, "backups", "earlier")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "UNFINISHED"), nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if text, code := s.run("keys", "import", "acme", "--apply"); code != 1 || len(s.vault) != 0 {
-		t.Errorf("exit %d, vault %v\n%s", code, s.vault, text)
-	}
-	if text, code := s.run("doctor"); code != 1 || !strings.Contains(text, "interrupted") {
-		t.Errorf("exit %d\n%s", code, text)
-	}
-}
-
 func TestFixKeepsAMovedSecretPrivate(t *testing.T) {
 	s := newSandbox(t)
 	s.write("config", "[profile p]\nregion = r\n")
@@ -391,17 +185,6 @@ func TestShowHidesSecretsInTheLosingCopyToo(t *testing.T) {
 		if text := s.mustRun("show", "two", "--format", format); strings.Contains(text, "hunter") || !strings.Contains(text, "tool --token") {
 			t.Errorf("%s:\n%s", format, text)
 		}
-	}
-}
-
-func TestKeysImportFinishesWhenTheVaultAlreadyHasThem(t *testing.T) {
-	s := newSandbox(t)
-	s.vault["acme"] = [2]string{"AKIAEXAMPLEACME00001", acmeSecret}
-	if text := s.mustRun("keys", "import", "acme", "--apply"); !strings.Contains(text, "already held") {
-		t.Errorf("got %s", text)
-	}
-	if strings.Contains(s.read("credentials"), acmeSecret) || len(s.vault) != 1 {
-		t.Errorf("the secret is still in the file, or the vault changed: %d entries", len(s.vault))
 	}
 }
 

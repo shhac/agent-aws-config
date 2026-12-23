@@ -114,14 +114,6 @@ func planFix(snapshot store.Snapshot) (edit.Plan, error) {
 	return plan, nil
 }
 
-func (a *App) nothingToDo(message string) error {
-	if !a.table() {
-		return a.printRecord(changeRecord{Summary: message, Files: []fileChange{}})
-	}
-	_, _ = fmt.Fprintln(a.Out, message)
-	return nil
-}
-
 func privacy(what string, files []profile.File) string {
 	if len(files) == 0 {
 		return ""

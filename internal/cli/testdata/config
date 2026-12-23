@@ -1,0 +1,61 @@
+[default]
+region = eu-west-1
+source_profile = acme
+
+# logins
+[profile acme]
+region = eu-west-1
+mfa_serial = arn:aws:iam::999999999999:mfa/example
+
+[profile acme-backup]
+region = eu-west-1
+mfa_serial = arn:aws:iam::999999999999:mfa/example-backup
+
+# dev
+[profile acme-dev]
+region = eu-west-1
+role_arn = arn:aws:iam::111111111111:role/EngineerRole
+source_profile = acme
+mfa_serial = arn:aws:iam::999999999999:mfa/example
+
+[profile acme-dev-admin]
+region = eu-west-1
+role_arn = arn:aws:iam::111111111111:role/AdminRole
+source_profile = acme
+mfa_serial = arn:aws:iam::999999999999:mfa/example
+
+[profile acme-dev-ro]
+region = eu-west-1
+role_arn = arn:aws:iam::111111111111:role/ReadOnlyRole
+source_profile = acme
+mfa_serial = arn:aws:iam::999999999999:mfa/example
+
+# staging
+[profile acme-staging]
+region = eu-west-1
+role_arn = arn:aws:iam::222222222222:role/EngineerRole
+source_profile = acme
+mfa_serial = arn:aws:iam::999999999999:mfa/example
+
+[profile acme-staging-ro]
+region = eu-west-1
+role_arn = arn:aws:iam::222222222222:role/ReadOnlyRole
+source_profile = acme
+mfa_serial = arn:aws:iam::999999999999:mfa/example
+
+# prod
+[profile acme-prod]
+region = eu-west-1
+role_arn = arn:aws:iam::333333333333:role/EngineerRole
+source_profile = acme
+mfa_serial = arn:aws:iam::999999999999:mfa/example
+
+[profile acme-prod-backup]
+region = eu-west-1
+role_arn = arn:aws:iam::333333333333:role/EngineerRole
+source_profile = acme-backup
+mfa_serial = arn:aws:iam::999999999999:mfa/example-backup
+
+[profile reports]
+region = eu-west-1
+credential_process = aws configure export-credentials --profile acme-dev-ro --format process

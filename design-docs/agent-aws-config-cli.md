@@ -29,7 +29,8 @@ Two alternatives were rejected:
 
 ## Example setup
 
-The examples share this setup, which is also the test fixture:
+The examples share this setup. It is also the test fixture: a test runs every
+example below and compares the output, so they can't drift from the tool.
 
 - Two logins with static keys: `acme`, and `acme-backup` with its own MFA device.
 - Three accounts: dev, staging and prod.
@@ -88,7 +89,7 @@ WARN   settings that belong in config are only in credentials: default    fixabl
 | Level | Checks |
 |---|---|
 | ERROR | A repeated section or key, which makes the AWS CLI reject the whole file |
-| ERROR | `credentials` readable by other users |
+| ERROR | A file with keys in it that other users can read |
 | ERROR | A `source_profile` that doesn't exist, or a loop |
 | ERROR | A role with nowhere to get credentials from, or two conflicting places |
 | WARN | Plaintext keys |
@@ -96,14 +97,19 @@ WARN   settings that belong in config are only in credentials: default    fixabl
 | WARN | Settings that belong in `config` but are only in `credentials` |
 | WARN | Sections the AWS CLI ignores, such as `[dev]` in `config` instead of `[profile dev]` |
 | WARN | An MFA device that differs from the login's |
-| WARN | A trailing `# comment`, which the AWS CLI reads as part of the value |
-| INFO | A profile that names itself as `source_profile`, or a login with no credentials in either file |
+| WARN | A trailing `# comment`, or indented lines, which the AWS CLI reads as part of the value above |
+| WARN | A `credential_process` that would start itself without end |
+| INFO | A `source_profile` with no role, which does nothing, or a login with no credentials in either file |
 
 `doctor` exits 1 when there is an ERROR.
 
 **`--fix` never changes how a profile behaves.** It moves settings to where they
 belong and tightens permissions. If the files disagree, only you know which
-value was meant, so it reports that and leaves both alone.
+value was meant, so it reports that and leaves both alone. Keys never move
+between files, because the AWS CLI ranks them differently depending on which one
+they are in. A setting that holds another kind of secret does move, and `config`
+is made private in the same change. The promise is checked on every run: if any profile would resolve
+differently, nothing is written.
 
 ### `grid`
 
@@ -157,8 +163,14 @@ $ agent-aws-config rename acme-dev-ro acme-dev-readonly
 Nothing written. Run again with --apply to make this change.
 ```
 
-References are `source_profile`, and `--profile` inside `credential_process`.
-Shell aliases, Terraform and other tools' configs are out of scope.
+References are `source_profile`, and a profile named inside `credential_process`
+by `--profile`, `AWS_PROFILE` or an `aws-vault` command. They are updated in both
+files, including copies that `credentials` currently overrides. Shell aliases,
+Terraform and other tools' configs are out of scope.
+
+A name inside a quoted script, such as `sh -c '... --profile acme-dev'`, can't be
+updated safely. `rename` and `rm` name those profiles in a note, so you can check
+them.
 
 ### `rm`
 
@@ -169,7 +181,13 @@ hint: --cascade removes it too; --repoint <login> moves it to another login
 ```
 
 `--repoint` also switches `mfa_serial` to the new login's device, because an MFA
-device belongs to one login.
+device belongs to one login. If the new login has none on record, the setting is
+dropped and the preview says so.
+
+Only profiles that really get credentials through the removed one count as
+dependents, so `--cascade` never deletes one that merely mentions it. A mention
+with no effect, such as a `source_profile` the other file overrides, is dropped
+with a note.
 
 ### `login replace`
 
@@ -189,7 +207,7 @@ replace.
 $ agent-aws-config keys import acme
 ~/.aws/config
   [profile acme]
-+ credential_process = aws-vault export --no-session --format=json acme
++ credential_process = env -u AWS_VAULT AWS_CONFIG_FILE=/dev/null aws-vault export --no-session --format=json acme
 
 ~/.aws/credentials
 - [acme]
@@ -203,10 +221,25 @@ Nothing written. Run again with --apply to make this change.
 `credential_process` lets plain `aws --profile acme-dev` keep working, because
 the AWS CLI asks `aws-vault` for the keys.
 
+The prefix on that command matters:
+
+- `AWS_CONFIG_FILE=/dev/null` stops a runaway. If the stored entry went missing,
+  `aws-vault` would otherwise fall back to the profile, whose
+  `credential_process` starts `aws-vault` again, without end.
+- `env -u AWS_VAULT` lets it work inside an `aws-vault exec` shell, where
+  `aws-vault` otherwise refuses to run.
+
 With `--apply`, the order is: store the keys, read them back, compare them with
-the originals, and only then edit the files. `aws-vault add` replaces an existing
-entry without asking, so `agent-aws-config` refuses if one is there, unless `--replace` is
-given. It also blanks those keys in its own earlier backups.
+the originals, and only then edit the files. The keys are left out of the new
+backup and blanked in earlier ones.
+
+`aws-vault add` replaces an existing entry without asking. If different keys are
+already stored, they may be the only copy of the live ones, so the import stops.
+`--replace` continues, after saving the old ones in `aws-vault` under a new name.
+
+Some profiles can't be imported, and are refused with the reason: temporary keys
+with a session token, a profile with both keys and a role, or one with a second
+source of credentials.
 
 ### `accounts`
 
@@ -233,9 +266,18 @@ Without `--apply`, a changing command prints a diff and stops. With it:
 3. Write a temporary file beside the original and rename it into place. A
    symlinked file, as dotfile managers create, stays a symlink.
 
-`config` is written before `credentials`, so a setting moving between them is
-briefly in both files and never in neither. If the second write fails, the first
-is undone.
+`config` is written before `credentials`, so a setting moving out of
+`credentials` is briefly in both files and never in neither. If the second write
+fails, the first is undone, unless something else has changed the file since.
+
+Two files can't be replaced in one step, so a crash between them can leave them
+out of step. The backup carries an `UNFINISHED` marker until both are written.
+If one is found later, `doctor` reports it and no change is applied until it has
+been dealt with.
+
+Nothing is edited when what the file says and what AWS reads could differ: a file
+the AWS CLI rejects, two sections for the same profile, or a `[DEFAULT]` section,
+which applies to every profile.
 
 Everything not being changed is kept byte for byte: comments, blank lines,
 ordering, spacing, nested settings, and sections `agent-aws-config` doesn't know about.
@@ -249,6 +291,9 @@ like the rest of the `agent-*` family, with errors in the
 overrides either.
 
 There is no `--expose` flag. Someone who needs the raw keys can open the file.
+Diffs also hide keys in comments, settings named like secrets, and arguments to
+`credential_process` that look like them. Unclear cases are hidden, so a comment
+can occasionally be redacted when it held nothing private.
 
 ## AWS behaviour this relies on
 
@@ -256,13 +301,27 @@ Checked against AWS CLI v2 and `aws-vault` 7.19 using synthetic files:
 
 - **`credentials` wins per setting, not per profile.** A profile in both files is
   a merge of the two, for any setting, not only keys.
+- **A carriage return by itself ends a line.**
 - **A repeated section makes the AWS CLI reject the whole file.**
 - **`[dev]` in `config` is not found.** It must be `[profile dev]`, except
   `default`. In `credentials` it's the reverse.
 - **Trailing comments aren't stripped.** `region = eu-west-1 # main` sets the
   region to `eu-west-1 # main`.
+- **A second section for the same profile replaces the first entirely.**
+  `[profile dev]` and `[profile "dev"]` are the same profile, and so are
+  `[default]` and `[profile default]`.
+- **Indentation has meaning.** A line indented further than the setting above it
+  is part of that setting, even if it looks like a section header.
+- **`region: eu-west-1` and `REGION = eu-west-1` both work.**
 - **`aws-vault export` works as a `credential_process`** from the same profile
-  whose keys it holds.
+  whose keys it holds, with the prefix described under `keys import`.
+
+## For agents
+
+[`skills/agent-aws-config`](../skills/agent-aws-config/SKILL.md) teaches an agent
+the commands and, more importantly, when to stop: previews are safe to run
+freely, and `--apply` is for after the person has agreed to the diff.
+`agent-aws-config usage` prints a shorter reference.
 
 ## Building blocks
 
@@ -274,7 +333,7 @@ Checked against AWS CLI v2 and `aws-vault` 7.19 using synthetic files:
 
 ## Not planned for the first version
 
-- **An MCP server.** This edits credentials for one person at a terminal.
+- **An MCP server.** An agent with a shell can use the CLI and the skill.
 - **A terminal UI.** The grid would suit one, but the commands come first.
 - **Calling AWS.** Everything works offline, so `agent-aws-config` can't tell you whether a
   role exists or whether you may assume it.

@@ -1,0 +1,107 @@
+package edit
+
+import (
+	"fmt"
+	"slices"
+
+	"github.com/shhac/agent-aws-config/internal/profile"
+)
+
+// RemoveOptions says what happens to profiles that depend on a removed one.
+type RemoveOptions struct {
+	Cascade bool
+	Repoint string
+}
+
+// Remove deletes a profile from both files.
+func Remove(files profile.Files, name string, options RemoveOptions) (Plan, error) {
+	set, target, err := openFor(files, name)
+	if err != nil {
+		return Plan{}, err
+	}
+	if options.Repoint != "" {
+		return removeAndRepoint(set, target, options.Repoint)
+	}
+	dependents := set.AllUsers(name)
+	if len(dependents) > 0 && !options.Cascade {
+		return Plan{}, agentError("%s %s on %s: %s", count(len(dependents), "profile"), verb(len(dependents), "depends", "depend"), name, list(profile.Names(dependents))).
+			WithHint(fmt.Sprintf("--cascade removes %s too; --repoint <login> moves %s to another login", them(len(dependents)), them(len(dependents))))
+	}
+	doomed := append([]*profile.Profile{target}, dependents...)
+	var notes []string
+	for _, p := range doomed {
+		notes = append(notes, forgetIdleReferences(set, p.Name, doomed)...)
+	}
+	for _, p := range doomed {
+		drop(set, p)
+	}
+	set = profile.NewSet(set.Files)
+	for _, p := range doomed {
+		notes = append(notes, unclearMentions(set, p.Name)...)
+	}
+	names := list(profile.Names(doomed))
+	return finish(set, Plan{
+		Summary: fmt.Sprintf("%s to remove: %s", count(len(doomed), "profile"), names),
+		Done:    fmt.Sprintf("removed %s: %s", count(len(doomed), "profile"), names),
+		Notes:   notes,
+	})
+}
+
+// forgetIdleReferences clears mentions of a removed profile that had no effect,
+// so that they can't take effect later. The profiles holding them are kept.
+func forgetIdleReferences(set *profile.Set, name string, doomed []*profile.Profile) []string {
+	var notes []string
+	for _, p := range set.Referrers(name) {
+		if slices.Contains(doomed, p) {
+			continue
+		}
+		for _, section := range p.Sections() {
+			if source, ok := section.Get(profile.SourceProfile); ok && source.Text() == name {
+				section.Delete(profile.SourceProfile)
+			}
+			process, ok := section.Get(profile.CredentialProcess)
+			if ok && slices.Contains(profile.ParseCommand(process.Text()).Names(p.Name), name) {
+				section.Delete(profile.CredentialProcess)
+			}
+		}
+		notes = append(notes, fmt.Sprintf("%s mentioned %s without using it, so that line was dropped", p.Name, name))
+	}
+	return notes
+}
+
+func removeAndRepoint(set *profile.Set, target *profile.Profile, login string) (Plan, error) {
+	replacement, err := find(set, login)
+	if err != nil {
+		return Plan{}, err
+	}
+	indirect := set.AllUsers(target.Name)
+	if replacement == target || slices.Contains(indirect, replacement) {
+		return Plan{}, agentError("%s can't take over, because it depends on %s", login, target.Name).
+			WithHint("choose a login that doesn't")
+	}
+	oldSerial, serial := mfaFor(set, target), mfaFor(set, replacement)
+	moved := set.Users(target.Name)
+	var notes []string
+	for _, p := range indirect {
+		direct := p.Login() == target.Name
+		sameDevice := oldSerial != "" && p.Get(profile.MFASerial) == oldSerial
+		if !direct && !sameDevice {
+			continue
+		}
+		if serial == "" && p.Has(profile.MFASerial) {
+			notes = append(notes, fmt.Sprintf("%s has no MFA device on record, so mfa_serial was dropped from %s", login, p.Name))
+		}
+		setMFA(p, serial)
+	}
+	for _, p := range set.Referrers(target.Name) {
+		redirect(p, target.Name, login)
+	}
+	drop(set, target)
+	notes = append(notes, unclearMentions(profile.NewSet(set.Files), target.Name)...)
+	names := list(profile.Names(moved))
+	return finish(set, Plan{
+		Summary: fmt.Sprintf("1 profile to remove, %s to move to %s: %s", count(len(moved), "dependent"), login, names),
+		Done:    fmt.Sprintf("removed %s and moved %s to %s: %s", target.Name, count(len(moved), "dependent"), login, names),
+		Notes:   notes,
+	})
+}

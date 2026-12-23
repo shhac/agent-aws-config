@@ -35,6 +35,9 @@ The examples share this setup. It is also the test fixture: a test runs every
 example below and compares the output, so they can't drift from the tool.
 
 - Two logins with static keys: `acme`, and `acme-backup` with its own MFA device.
+- One browser login, `acme-web`, made by `aws login`.
+- `acme-web-prod-vault`, which hands a browser session to tools that can't use one.
+  It names itself as `source_profile` for the reason given under `doctor`.
 - Three accounts: dev, staging and prod.
 - Three roles: `EngineerRole`, `AdminRole` and `ReadOnlyRole`.
 
@@ -44,18 +47,21 @@ example below and compares the output, so they can't drift from the tool.
 
 ```
 $ agent-aws-config list --format table
-PROFILE           ACCOUNT  ROLE          CREDENTIALS         MFA  REGION
-default           dev      EngineerRole  via acme            yes  eu-west-1
-acme              -        -             static keys         yes  eu-west-1
-acme-backup       -        -             static keys         yes  eu-west-1
-acme-dev          dev      EngineerRole  via acme            yes  eu-west-1
-acme-dev-admin    dev      AdminRole     via acme            yes  eu-west-1
-acme-dev-ro       dev      ReadOnlyRole  via acme            yes  eu-west-1
-acme-staging      staging  EngineerRole  via acme            yes  eu-west-1
-acme-staging-ro   staging  ReadOnlyRole  via acme            yes  eu-west-1
-acme-prod         prod     EngineerRole  via acme            yes  eu-west-1
-acme-prod-backup  prod     EngineerRole  via acme-backup     yes  eu-west-1
-reports           -        -             credential process  -    eu-west-1
+PROFILE              ACCOUNT  ROLE          CREDENTIALS         MFA  REGION
+default              dev      EngineerRole  via acme            yes  eu-west-1
+acme                 -        -             static keys         yes  eu-west-1
+acme-backup          -        -             static keys         yes  eu-west-1
+acme-dev             dev      EngineerRole  via acme            yes  eu-west-1
+acme-dev-admin       dev      AdminRole     via acme            yes  eu-west-1
+acme-dev-ro          dev      ReadOnlyRole  via acme            yes  eu-west-1
+acme-staging         staging  EngineerRole  via acme            yes  eu-west-1
+acme-staging-ro      staging  ReadOnlyRole  via acme            yes  eu-west-1
+acme-prod            prod     EngineerRole  via acme            yes  eu-west-1
+acme-prod-backup     prod     EngineerRole  via acme-backup     yes  eu-west-1
+reports              -        -             credential process  -    eu-west-1
+acme-web             -        -             aws login           -    eu-west-1
+acme-web-prod        prod     ReadOnlyRole  via acme-web        -    eu-west-1
+acme-web-prod-vault  -        -             credential process  -    -
 ```
 
 `--login`, `--account`, `--role`, `--region` and `--credentials` filter the list.
@@ -63,8 +69,9 @@ Values separated by commas are alternatives, and different flags must all match:
 
 ```
 $ agent-aws-config list --account prod,staging --role ReadOnlyRole --format table
-PROFILE          ACCOUNT  ROLE          CREDENTIALS  MFA  REGION
-acme-staging-ro  staging  ReadOnlyRole  via acme     yes  eu-west-1
+PROFILE          ACCOUNT  ROLE          CREDENTIALS   MFA  REGION
+acme-staging-ro  staging  ReadOnlyRole  via acme      yes  eu-west-1
+acme-web-prod    prod     ReadOnlyRole  via acme-web  -    eu-west-1
 
 $ agent-aws-config list --account prdo --format table
 error: no profile matches --account "prdo"
@@ -146,6 +153,8 @@ acme
   ReadOnlyRole   ✓      ✓      ·
 acme-backup
   EngineerRole   ·      ·      ✓
+acme-web
+  ReadOnlyRole   ·      ·      ✓
 ```
 
 A `·` means there is no profile for that combination, not that AWS would deny it.
@@ -174,6 +183,47 @@ pass a pattern such as `--name 'acme-{account}-audit'`. Guessing further than
 that would produce names you'd only have to fix.
 
 Combinations that already have a profile are skipped.
+
+### `sort`
+
+```
+$ agent-aws-config sort --format table
+~/.aws/config
+   1  [default]
+   2  [profile acme]
+   3  [profile acme-backup]
+   4  [profile acme-dev]
+   5  [profile acme-dev-admin]
+   6  [profile acme-dev-ro]
+   7  [profile acme-prod]            was 9
+   8  [profile acme-prod-backup]     was 10
+   9  [profile acme-staging]         was 7
+  10  [profile acme-staging-ro]      was 8
+  11  [profile acme-web]             was 12
+  12  [profile acme-web-prod]        was 13
+  13  [profile acme-web-prod-vault]  was 14
+  14  [profile reports]              was 11
+
+~/.aws/credentials
+   1  [default]      was 4
+   2  [acme]         was 1
+   3  [acme-backup]  was 2
+   4  [acme-prod]    was 3
+
+2 files to sort: config, credentials
+Nothing written. Run again with --apply to make this change.
+```
+
+`default` comes first, then the other profiles alphabetically, then sections that
+aren't profiles. Only the order changes. It isn't part of `doctor --fix`, because
+order is a preference and moving everything would bury the real fixes.
+
+The preview lists the new order, since a diff of moved blocks is unreadable. A
+comment directly above a header moves with it. One with a blank line on both sides
+stays with the entry above, and a note says so.
+
+Names that go from general to specific group themselves:
+`acme-<login>-<account>-<role>` keeps each login's profiles together.
 
 ### `rename`
 
@@ -275,7 +325,7 @@ $ agent-aws-config accounts --format table
 ACCOUNT       NAME     FROM           PROFILES
 111111111111  dev      profile names  4
 222222222222  staging  profile names  2
-333333333333  prod     profile names  2
+333333333333  prod     profile names  3
 
 $ agent-aws-config accounts name 333333333333 production --format table
 333333333333 is now called production

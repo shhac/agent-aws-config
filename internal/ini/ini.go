@@ -405,12 +405,8 @@ func (s *scanner) next(line string) lineKind {
 // Without a blank line above them they could belong to either section, and
 // keeping them where they are is the choice that loses nothing.
 func (s *Section) takeCommentsForNext() []string {
-	start := len(s.body)
-	for start > 0 && isComment(s.body[start-1]) {
-		start--
-	}
-	taken := slices.Clone(s.body[start:])
-	s.body = s.body[:start]
+	rest, taken := splitTouchingComments(s.body)
+	s.body = rest
 	return taken
 }
 

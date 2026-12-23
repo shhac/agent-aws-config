@@ -117,7 +117,7 @@ func (a *App) root() *cobra.Command {
 	_ = flags.MarkHidden("debug")
 	root.AddCommand(
 		a.listCommand(), a.showCommand(), a.doctorCommand(), a.gridCommand(),
-		a.renameCommand(), a.removeCommand(), a.loginCommand(), a.keysCommand(),
+		a.sortCommand(), a.renameCommand(), a.removeCommand(), a.loginCommand(), a.keysCommand(),
 		a.accountsCommand(), a.usageCommand(),
 	)
 	return root

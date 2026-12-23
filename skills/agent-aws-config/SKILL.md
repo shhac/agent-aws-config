@@ -74,6 +74,7 @@ Each of these previews. Add `--apply` once the person agrees.
 ```bash
 agent-aws-config doctor --fix
 agent-aws-config grid add --role ReadOnlyRole --account dev,prod --login acme
+agent-aws-config sort
 agent-aws-config rename acme-dev-ro acme-dev-readonly
 agent-aws-config rm old-login --repoint acme
 agent-aws-config login replace acme --mfa-serial arn:aws:iam::999999999999:mfa/new-phone
@@ -86,6 +87,10 @@ agent-aws-config keys import acme
   add `role_arn` to `[default]` in `config` for the same reason.
 - `grid add` copies its naming from a similar profile. If it can't, pass
   `--name 'acme-{account}-{role}'`.
+- `sort` changes only the order. Its preview lists the new order, not a diff.
+- When suggesting names, go from general to specific, such as
+  `acme-<login>-<account>-<role>`, so that sorting groups them. Ask first whether
+  runbooks or other people's machines share a name.
 - `rm` refuses while other profiles depend on the one being removed, and names them.
 - Read `notes` in the result. They cover what the change could not.
 - After `--apply`, `backup` is a directory with both files as they were.

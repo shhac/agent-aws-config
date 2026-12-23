@@ -16,13 +16,15 @@ func firstColumn(table string) string {
 func TestListFilters(t *testing.T) {
 	s := newSandbox(t)
 	for args, want := range map[string]string{
-		"--account prod,staging":                       "acme-staging acme-staging-ro acme-prod acme-prod-backup",
-		"--account prod --account 222222222222":        "acme-staging acme-staging-ro acme-prod acme-prod-backup",
-		"--account prod,staging --role ReadOnlyRole":   "acme-staging-ro",
+		"--account prod,staging":                       "acme-staging acme-staging-ro acme-prod acme-prod-backup acme-web-prod",
+		"--account prod --account 222222222222":        "acme-staging acme-staging-ro acme-prod acme-prod-backup acme-web-prod",
+		"--account prod,staging --role ReadOnlyRole":   "acme-staging-ro acme-web-prod",
 		"--role AdminRole,ReadOnlyRole --login acme":   "acme-dev-admin acme-dev-ro acme-staging-ro",
 		"--login acme-backup":                          "acme-prod-backup",
+		"--login acme-web --credentials profile":       "acme-web-prod",
+		"--credentials aws-login":                      "acme-web",
 		"--credentials static-keys":                    "acme acme-backup",
-		"--credentials static-keys,credential-process": "acme acme-backup reports",
+		"--credentials static-keys,credential-process": "acme acme-backup reports acme-web-prod-vault",
 		"--region eu-west-1 --role AdminRole":          "acme-dev-admin",
 	} {
 		if got := firstColumn(s.mustRun(append([]string{"list"}, strings.Fields(args)...)...)); got != want {
@@ -62,7 +64,7 @@ func TestGridFiltersKeepGapsVisible(t *testing.T) {
 	if got := s.mustRun("grid", "--account", "prod", "--login", "acme"); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
-	text, _ := s.exec("grid", "--account", "prod,dev", "--role", "ReadOnlyRole")
+	text, _ := s.exec("grid", "--account", "prod,dev", "--role", "ReadOnlyRole", "--login", "acme")
 	if strings.Count(text, "\n") != 2 || !strings.Contains(text, `"account":"prod","account_id":"333333333333","profiles":[]`) {
 		t.Errorf("got %s", text)
 	}
@@ -77,13 +79,13 @@ func TestCompletion(t *testing.T) {
 		"list --account prod,":     "prod,dev prod,staging",
 		"list --account prod,st":   "prod,staging",
 		"list --role A":            "AdminRole",
-		"list --login ":            "acme acme-backup",
+		"list --login ":            "acme acme-backup acme-web",
 		"list --region ":           "eu-west-1",
 		"list --credentials st":    "static-keys",
 		"list --format ":           "jsonl json yaml table",
 		"grid --role R":            "ReadOnlyRole",
 		"grid add --account dev,p": "dev,prod",
-		"grid add --login ":        "acme acme-backup",
+		"grid add --login ":        "acme acme-backup acme-web",
 		"rm acme --repoint acme-b": "acme-backup",
 		"accounts name p":          "prod",
 	} {

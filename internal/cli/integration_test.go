@@ -74,6 +74,18 @@ func TestProfilesResolveAsTheAWSCLIResolvesThem(t *testing.T) {
 	s := newSandbox(t)
 	s.useRealTools()
 	s.write("config", s.read("config")+awkward)
+	compareWithTheAWSCLI(t, s)
+}
+
+func TestSortedProfilesResolveAsTheAWSCLIResolvesThem(t *testing.T) {
+	s := newSandbox(t)
+	s.useRealTools()
+	s.mustRun("sort", "--apply")
+	compareWithTheAWSCLI(t, s)
+}
+
+func compareWithTheAWSCLI(t *testing.T, s *sandbox) {
+	t.Helper()
 	v, err := s.app().load()
 	if err != nil {
 		t.Fatal(err)
@@ -152,7 +164,7 @@ func TestImportedKeysStillReachTheAWSCLI(t *testing.T) {
 }
 
 // aws-vault reads only config, and applies its [default] to every profile.
-func TestFixDoesNotChangeWhatAWSVaultDoes(t *testing.T) {
+func TestTidyingDoesNotChangeWhatAWSVaultDoes(t *testing.T) {
 	s := newSandbox(t)
 	s.useRealTools()
 	process := func(id string) string {
@@ -186,9 +198,11 @@ func TestFixDoesNotChangeWhatAWSVaultDoes(t *testing.T) {
 	if got := used(); got != want {
 		t.Fatalf("aws-vault doesn't work as documented: %s", got)
 	}
-	s.mustRun("doctor", "--fix", "--apply")
-	if got := used(); got != want {
-		t.Errorf("after --fix aws-vault uses %s", got)
+	for _, change := range [][]string{{"doctor", "--fix", "--apply"}, {"sort", "--apply"}} {
+		s.mustRun(change...)
+		if got := used(); got != want {
+			t.Errorf("after %s aws-vault uses %s", change[0], got)
+		}
 	}
 	if strings.Contains(s.read("credentials"), "source_profile") {
 		t.Error("--fix did nothing, so this proved nothing")

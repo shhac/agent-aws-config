@@ -171,7 +171,7 @@ const (
 
 func TestNoCommandPrintsASecret(t *testing.T) {
 	commands := [][]string{
-		{"list"}, {"show", "acme"}, {"doctor"}, {"doctor", "--fix"}, {"grid"}, {"accounts"},
+		{"list"}, {"show", "acme"}, {"doctor"}, {"doctor", "--fix"}, {"sort"}, {"grid"}, {"accounts"},
 		{"rename", "acme", "other"}, {"rm", "acme", "--cascade"}, {"rm", "acme", "--repoint", "acme-backup"},
 		{"keys", "import", "acme"}, {"login", "replace", "acme", "--mfa-serial", "x"},
 	}
@@ -194,7 +194,7 @@ func TestNoCommandPrintsASecret(t *testing.T) {
 
 func TestPreviewsWriteNothing(t *testing.T) {
 	for _, args := range [][]string{
-		{"doctor", "--fix"}, {"rename", "acme", "other"}, {"rm", "acme", "--cascade"}, {"keys", "import", "acme"},
+		{"doctor", "--fix"}, {"sort"}, {"rename", "acme", "other"}, {"rm", "acme", "--cascade"}, {"keys", "import", "acme"},
 		{"grid", "add", "--role", "ReadOnlyRole", "--account", "prod", "--login", "acme"},
 		{"login", "replace", "acme", "--mfa-serial", "x"},
 	} {
@@ -218,7 +218,7 @@ func TestJSONLinesAreTheDefault(t *testing.T) {
 		t.Fatal(s.err.String())
 	}
 	lines := strings.Split(strings.TrimSpace(s.out.String()), "\n")
-	if len(lines) != 2 || !strings.HasPrefix(lines[0], `{"profile":"acme-prod",`) {
+	if len(lines) != 3 || !strings.HasPrefix(lines[0], `{"profile":"acme-prod",`) {
 		t.Errorf("got %q", lines)
 	}
 	if text, _ := s.exec("rename", "acme", "other"); !strings.HasPrefix(text, `{"applied":false,`) {

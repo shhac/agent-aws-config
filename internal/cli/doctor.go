@@ -107,7 +107,7 @@ func (a *App) fix(apply bool) error {
 		return err
 	}
 	if plan.Summary == "" {
-		return a.nothingToFix()
+		return a.nothingToDo("Nothing to fix.")
 	}
 	return a.carryOut(apply, v.snapshot, plan, store.Change{Files: plan.Files, Private: private})
 }
@@ -129,8 +129,7 @@ func planFix(snapshot store.Snapshot) (edit.Plan, []profile.File, error) {
 	return plan, private, nil
 }
 
-func (a *App) nothingToFix() error {
-	const message = "Nothing to fix."
+func (a *App) nothingToDo(message string) error {
 	if !a.table() {
 		return a.printRecord(changeRecord{Summary: message, Files: []fileChange{}})
 	}

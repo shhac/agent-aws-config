@@ -74,20 +74,20 @@ func consolidate(set *profile.Set, p *profile.Profile) bool {
 	return true
 }
 
-// sameBehaviour is the promise Consolidate makes, checked every time rather than
-// only in tests: every profile resolves to what it did before.
+// sameBehaviour is the promise Consolidate and Sort make, checked every time rather
+// than only in tests: every profile resolves to what it did before.
 func sameBehaviour(before, after profile.Files) error {
 	old, updated := profile.NewSet(before), profile.NewSet(after)
 	if len(old.All()) != len(updated.All()) {
-		return errors.New("internal error: tidying would have added or removed a profile, so nothing was changed")
+		return errors.New("internal error: this would have added or removed a profile, so nothing was changed")
 	}
 	if !slices.EqualFunc(inherited(old), inherited(updated), func(a, b ini.Setting) bool { return a.Key == b.Key && a.Text() == b.Text() }) {
-		return errors.New("internal error: tidying would have changed what aws-vault applies to every profile, so nothing was changed")
+		return errors.New("internal error: this would have changed what aws-vault applies to every profile, so nothing was changed")
 	}
 	for _, p := range old.All() {
 		now := updated.Get(p.Name)
 		if now == nil || now.Source() != p.Source() || !sameValues(p, now) {
-			return fmt.Errorf("internal error: tidying would have changed how %s behaves, so nothing was changed", p.Name)
+			return fmt.Errorf("internal error: this would have changed how %s behaves, so nothing was changed", p.Name)
 		}
 	}
 	return nil

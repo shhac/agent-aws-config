@@ -42,6 +42,7 @@ agent-aws-config doctor --fix --apply    # make them
 | `agent-aws-config doctor [--fix]` | Find duplicates, loose permissions, plaintext keys and broken chains |
 | `agent-aws-config grid` | Show which account × role combinations have a profile |
 | `agent-aws-config grid add` | Add a role across several accounts at once |
+| `agent-aws-config sort` | Put `default` first, then the rest alphabetically |
 | `agent-aws-config rename <old> <new>` | Rename a profile and everything that refers to it |
 | `agent-aws-config rm <profile>` | Remove a profile, refusing to strand its dependents |
 | `agent-aws-config login replace <login>` | Move a login and its dependents to a new MFA device |

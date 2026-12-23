@@ -35,6 +35,8 @@ type fileChange struct {
 	File string `json:"file"`
 	Diff string `json:"diff,omitempty"`
 	Mode string `json:"mode,omitempty"`
+	// Order lists the sections as they will be, if they move.
+	Order []place `json:"order,omitempty"`
 
 	lines []store.DiffLine
 }
@@ -50,6 +52,9 @@ type changeRecord struct {
 
 func (a *App) carryOut(apply bool, snapshot store.Snapshot, plan edit.Plan, change store.Change) error {
 	record := changeRecord{Applied: apply, Summary: plan.Summary, Files: a.fileChanges(snapshot, change), Notes: plan.Notes}
+	if plan.Reordered {
+		record.Files = a.orderChanges(snapshot, change)
+	}
 	if !apply {
 		record.Hint = nothingWritten
 		return a.printChange(record)
@@ -84,6 +89,18 @@ func (a *App) fileChanges(snapshot store.Snapshot, change store.Change) []fileCh
 	return out
 }
 
+func (a *App) orderChanges(snapshot store.Snapshot, change store.Change) []fileChange {
+	before := snapshot.Files()
+	var out []fileChange
+	for _, file := range profile.BothFiles {
+		old, updated := before.Get(file), change.Files.Get(file)
+		if old.String() != updated.String() {
+			out = append(out, fileChange{File: a.tilde(snapshot.Get(file).Path), Order: newOrder(old, updated)})
+		}
+	}
+	return out
+}
+
 func (a *App) printChange(r changeRecord) error {
 	if !a.table() {
 		return a.printRecord(r)
@@ -113,8 +130,21 @@ func (a *App) printDiff(files []fileChange) {
 		for _, line := range f.lines {
 			_, _ = fmt.Fprintln(a.Out, paint(a.Out, colors[line.Mark], string(line.Mark)+" "+line.Text))
 		}
+		a.printOrder(f.Order)
 		_, _ = fmt.Fprintln(a.Out)
 	}
+}
+
+func (a *App) printOrder(order []place) {
+	var rows [][]string
+	for i, p := range order {
+		was := ""
+		if p.Was != i+1 {
+			was = fmt.Sprintf("was %d", p.Was)
+		}
+		rows = append(rows, []string{fmt.Sprintf("%4d", i+1), "[" + p.Section + "]", was})
+	}
+	writeColumns(a.Out, rows)
 }
 
 func (a *App) renameCommand() *cobra.Command {

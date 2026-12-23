@@ -20,6 +20,8 @@ type Plan struct {
 	Done string
 	// Notes are things the change does not cover that the person should know.
 	Notes []string
+	// Reordered is whether sections moved, and nothing else changed.
+	Reordered bool
 }
 
 func agentError(format string, args ...any) *output.Error {

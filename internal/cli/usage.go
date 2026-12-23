@@ -21,6 +21,7 @@ READ:
 CHANGE (each previews a diff; add --apply to write):
   doctor --fix                                Fixes that don't change how any profile behaves
   grid add --role R --account A,B --login L [--name PATTERN] [--region R]
+  sort                                        default first, then alphabetical; changes only the order
   rename <old> <new>                          Also updates source_profile and credential_process
   rm <profile> [--cascade | --repoint L]      Refuses if other profiles depend on it
   login replace <login> --mfa-serial S [--from S]

@@ -59,3 +59,18 @@ mfa_serial = arn:aws:iam::999999999999:mfa/example-backup
 [profile reports]
 region = eu-west-1
 credential_process = aws configure export-credentials --profile acme-dev-ro --format process
+
+# browser sign-in
+[profile acme-web]
+login_session = arn:aws:iam::999999999999:user/example
+region = eu-west-1
+
+[profile acme-web-prod]
+region = eu-west-1
+role_arn = arn:aws:iam::333333333333:role/ReadOnlyRole
+source_profile = acme-web
+
+# for tools that can't use a browser session themselves
+[profile acme-web-prod-vault]
+source_profile = acme-web-prod-vault
+credential_process = aws configure export-credentials --profile acme-web-prod --format process

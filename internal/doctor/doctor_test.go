@@ -9,8 +9,11 @@ import (
 
 func TestCheck(t *testing.T) {
 	const (
-		role = "role_arn = arn:aws:iam::111111111111:role/R\n"
-		keys = "aws_access_key_id = k\naws_secret_access_key = s\n"
+		role    = "role_arn = arn:aws:iam::111111111111:role/R\n"
+		keys    = "aws_access_key_id = k\naws_secret_access_key = s\n"
+		login   = "login_session = arn:aws:iam::111111111111:user/u\n"
+		chain   = role + "source_profile = l\n"
+		vaulted = "credential_process = env AWS_CONFIG_FILE=/dev/null aws-vault export "
 	)
 	cases := []struct {
 		name, config, credentials string
@@ -42,6 +45,13 @@ func TestCheck(t *testing.T) {
 		{"absorbed", "[default]\nregion = r\n  output = json\ns3 =\n  x = 1\n", "", "WARN absorbed-lines default"},
 		{"recursion", "[profile a]\ncredential_process = aws-vault export --format=json a\n", "", "WARN vault-recursion a"},
 		{"idle source", "[profile a]\nsource_profile = b\n[profile b]\n", "", "INFO unused-source a"},
+		{"unused login", "[default]\n" + chain + "[profile l]\n" + login + "[profile spare]\n" + login, "", "INFO unused-login spare"},
+		{"unused login in aws-vault", "[default]\n" + chain + "[profile l]\n" + login + "[profile spare]\n" + vaulted + "spare\n[profile bridge]\ncredential_process = aws-vault export l\n", "", "INFO unused-login spare"},
+		{"logins used directly", "[profile a]\n" + login + "[profile b]\n" + login, "", ""},
+		{"login that only aws-vault follows", "[default]\n" + chain + "[profile l]\n" + login + "[profile m]\n" + login + "[profile v]\nsource_profile = m\n", "", "INFO unused-source v"},
+		{"duplicates", "[default]\noutput = json\n" + chain + "[profile l]\n" + login + "[profile a]\n" + chain, "", "INFO duplicate default,a"},
+		{"same role in another region", "[default]\nregion = r\n" + chain + "[profile l]\n" + login + "[profile a]\nregion = q\n" + chain, "", ""},
+		{"same role through another login", "[default]\n" + chain + "[profile l]\n" + login + "[profile m]\n" + login + "[profile a]\n" + role + "source_profile = m\n", "", ""},
 		{"self-reference for aws-vault", "[profile a]\nsource_profile = a\n", "", ""},
 	}
 	for _, c := range cases {

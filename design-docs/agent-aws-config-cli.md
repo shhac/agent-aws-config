@@ -105,8 +105,9 @@ $ agent-aws-config doctor --format table
 ERROR  credentials can be read by other users (mode 0644, expected 0600)  fixable
 WARN   plaintext keys: acme, acme-backup                                  see: agent-aws-config keys import
 WARN   repeated in both files, with the same values: acme-prod            fixable
+INFO   the same role, login and settings: default, acme-dev               fine if you use each name
 
-1 error, 2 warnings. Preview fixes with: agent-aws-config doctor --fix
+1 error, 2 warnings, 1 note. Preview fixes with: agent-aws-config doctor --fix
 ```
 
 | Level | Checks |
@@ -123,6 +124,8 @@ WARN   repeated in both files, with the same values: acme-prod            fixabl
 | WARN | A trailing `# comment`, or indented lines, which the AWS CLI reads as part of the value above |
 | WARN | A `credential_process` that would start itself without end |
 | INFO | A `source_profile` with no role, which the AWS CLI ignores, or a login with no credentials in either file |
+| INFO | A login that no other profile uses, when others do have a login. `default` is left out |
+| INFO | Profiles with the same role, login and settings, apart from `output` |
 
 `doctor` exits 1 when there is an ERROR.
 

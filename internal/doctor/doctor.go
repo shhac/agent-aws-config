@@ -53,6 +53,8 @@ func Check(snapshot store.Snapshot, interrupted string) []Finding {
 	c.values()
 	c.processes()
 	c.idle()
+	c.unusedLogins()
+	c.duplicates()
 	slices.SortStableFunc(c.found, func(a, b Finding) int {
 		return slices.Index(levels, a.Level) - slices.Index(levels, b.Level)
 	})

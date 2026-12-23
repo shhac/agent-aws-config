@@ -2,6 +2,8 @@
 
 What `agent-aws-config` does, what each command prints, and the decisions behind it.
 
+Examples use `--format table`. The default is [JSON lines](#output).
+
 Every example uses an invented company, "acme". The account IDs, MFA serials
 and keys are not real.
 
@@ -41,7 +43,7 @@ example below and compares the output, so they can't drift from the tool.
 ### `list`
 
 ```
-$ agent-aws-config list
+$ agent-aws-config list --format table
 PROFILE           ACCOUNT  ROLE          CREDENTIALS         MFA  REGION
 default           dev      EngineerRole  via acme            yes  eu-west-1
 acme              -        -             static keys         yes  eu-west-1
@@ -56,12 +58,27 @@ acme-prod-backup  prod     EngineerRole  via acme-backup     yes  eu-west-1
 reports           -        -             credential process  -    eu-west-1
 ```
 
-`--login`, `--account` and `--role` filter the list.
+`--login`, `--account`, `--role`, `--region` and `--credentials` filter the list.
+Values separated by commas are alternatives, and different flags must all match:
+
+```
+$ agent-aws-config list --account prod,staging --role ReadOnlyRole --format table
+PROFILE          ACCOUNT  ROLE          CREDENTIALS  MFA  REGION
+acme-staging-ro  staging  ReadOnlyRole  via acme     yes  eu-west-1
+
+$ agent-aws-config list --account prdo --format table
+error: no profile matches --account "prdo"
+hint: choose from: dev, staging, prod
+```
+
+A value that nothing has is an error, because an empty list would hide a typo.
+There is no general `--filter`: separate flags show up in `--help` and complete
+with real values.
 
 ### `show`
 
 ```
-$ agent-aws-config show acme-prod
+$ agent-aws-config show acme-prod --format table
 region          eu-west-1                                    config
 role_arn        arn:aws:iam::333333333333:role/EngineerRole  credentials (also in config, same)
 source_profile  acme                                         credentials (also in config, same)
@@ -77,7 +94,7 @@ tokens print as `[REDACTED]`.
 ### `doctor`
 
 ```
-$ agent-aws-config doctor
+$ agent-aws-config doctor --format table
 ERROR  credentials can be read by other users (mode 0644, expected 0600)  fixable
 WARN   plaintext keys: acme, acme-backup                                  see: agent-aws-config keys import
 WARN   repeated in both files, with the same values: acme-prod            fixable
@@ -108,13 +125,13 @@ belong and tightens permissions. If the files disagree, only you know which
 value was meant, so it reports that and leaves both alone. Keys never move
 between files, because the AWS CLI ranks them differently depending on which one
 they are in. A setting that holds another kind of secret does move, and `config`
-is made private in the same change. The promise is checked on every run: if any profile would resolve
-differently, nothing is written.
+is made private in the same change. The promise is checked on every run: if any
+profile would resolve differently, nothing is written.
 
 ### `grid`
 
 ```
-$ agent-aws-config grid
+$ agent-aws-config grid --format table
                 dev  staging  prod
 acme
   EngineerRole   ✓      ✓      ✓
@@ -126,10 +143,13 @@ acme-backup
 
 A `·` means there is no profile for that combination, not that AWS would deny it.
 
+`--login` and `--role` pick rows, and `--account` picks columns. A role with no
+profile in the chosen account therefore stays visible as a gap.
+
 ### `grid add`
 
 ```
-$ agent-aws-config grid add --role ReadOnlyRole --accounts prod --login acme
+$ agent-aws-config grid add --role ReadOnlyRole --accounts prod --login acme --format table
 ~/.aws/config
 + [profile acme-prod-ro]
 + region = eu-west-1
@@ -151,7 +171,7 @@ Combinations that already have a profile are skipped.
 ### `rename`
 
 ```
-$ agent-aws-config rename acme-dev-ro acme-dev-readonly
+$ agent-aws-config rename acme-dev-ro acme-dev-readonly --format table
 ~/.aws/config
 - [profile acme-dev-ro]
 + [profile acme-dev-readonly]
@@ -175,7 +195,7 @@ them.
 ### `rm`
 
 ```
-$ agent-aws-config rm acme-backup
+$ agent-aws-config rm acme-backup --format table
 error: 1 profile depends on acme-backup: acme-prod-backup
 hint: --cascade removes it too; --repoint <login> moves it to another login
 ```
@@ -193,7 +213,7 @@ with a note.
 
 ```
 $ agent-aws-config login replace acme \
-    --mfa-serial arn:aws:iam::999999999999:mfa/new-phone --apply
+    --mfa-serial arn:aws:iam::999999999999:mfa/new-phone --apply --format table
 updated mfa_serial on 8 profiles: acme and 7 that depend on it
 backup: ~/.local/state/agent-aws-config/backups/20260102T150405Z
 ```
@@ -204,7 +224,7 @@ replace.
 ### `keys import`
 
 ```
-$ agent-aws-config keys import acme
+$ agent-aws-config keys import acme --format table
 ~/.aws/config
   [profile acme]
 + credential_process = env -u AWS_VAULT AWS_CONFIG_FILE=/dev/null aws-vault export --no-session --format=json acme
@@ -244,13 +264,14 @@ source of credentials.
 ### `accounts`
 
 ```
-$ agent-aws-config accounts
+$ agent-aws-config accounts --format table
 ACCOUNT       NAME     FROM           PROFILES
 111111111111  dev      profile names  4
 222222222222  staging  profile names  2
 333333333333  prod     profile names  2
 
-$ agent-aws-config accounts name 333333333333 production
+$ agent-aws-config accounts name 333333333333 production --format table
+333333333333 is now called production
 ```
 
 The AWS files hold only account IDs. A name is inferred from the word that an
@@ -285,10 +306,13 @@ That is why it has its own small parser instead of a general INI library.
 
 ## Output
 
-At a terminal, tables and diffs. When the output is piped or captured, JSON lines
-like the rest of the `agent-*` family, with errors in the
-`{error, fixable_by, hint}` shape. `--format table`, `json`, `jsonl` or `yaml`
-overrides either.
+JSON lines, like the rest of the `agent-*` family, with errors in the
+`{error, fixable_by, hint}` shape. It's the same at a terminal as in a pipe, so
+what you see is what a script or agent gets. `--format json` and `yaml` are also
+available.
+
+`--format table` is for reading: tables, diffs and plain-text errors, as in the
+examples here.
 
 There is no `--expose` flag. Someone who needs the raw keys can open the file.
 Diffs also hide keys in comments, settings named like secrets, and arguments to

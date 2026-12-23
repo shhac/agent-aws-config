@@ -37,6 +37,14 @@ func (v view) record(p *profile.Profile) profileRecord {
 	return r
 }
 
+func (v view) records() []profileRecord {
+	var out []profileRecord
+	for _, p := range v.set.All() {
+		out = append(out, v.record(p))
+	}
+	return out
+}
+
 func (r profileRecord) row() []string {
 	credentials := r.Credentials
 	if r.SourceProfile != "" {
@@ -50,42 +58,45 @@ func (r profileRecord) row() []string {
 }
 
 func (a *App) listCommand() *cobra.Command {
-	var login, account, role string
 	cmd := &cobra.Command{
-		Use:   "list",
-		Short: "List profiles",
-		Args:  cobra.NoArgs,
-		RunE: func(*cobra.Command, []string) error {
-			v, err := a.load()
-			if err != nil {
-				return err
-			}
-			rows := [][]string{{"PROFILE", "ACCOUNT", "ROLE", "CREDENTIALS", "MFA", "REGION"}}
-			records := []any{}
-			for _, p := range v.set.All() {
-				r := v.record(p)
-				if (login != "" && r.SourceProfile != login) || (role != "" && r.Role != role) ||
-					(account != "" && r.Account != account && r.AccountID != account) {
-					continue
-				}
-				rows = append(rows, r.row())
-				records = append(records, r)
-			}
-			if !a.table() {
-				return a.printRecords(records)
-			}
-			if len(records) == 0 {
-				_, _ = fmt.Fprintln(a.Out, "No matching profiles.")
-				return nil
-			}
-			writeColumns(a.Out, rows)
-			return nil
-		},
+		Use:     "list",
+		Short:   "List profiles",
+		Args:    cobra.NoArgs,
+		Example: "  agent-aws-config list --account prod,staging --role ReadOnlyRole",
 	}
-	cmd.Flags().StringVar(&login, "login", "", "Only profiles that get their credentials from this one")
-	cmd.Flags().StringVar(&account, "account", "", "Only profiles in this account (name or ID)")
-	cmd.Flags().StringVar(&role, "role", "", "Only profiles using this role")
+	wanted := a.addFilter(cmd, byLogin, byAccount, byRole, byRegion, byCredentials)
+	cmd.RunE = func(*cobra.Command, []string) error {
+		v, err := a.load()
+		if err != nil {
+			return err
+		}
+		all := v.records()
+		if err := wanted.check(all); err != nil {
+			return err
+		}
+		return a.printList(slices.DeleteFunc(all, func(r profileRecord) bool { return !wanted.matches(r) }))
+	}
 	return cmd
+}
+
+func (a *App) printList(profiles []profileRecord) error {
+	if !a.table() {
+		records := []any{}
+		for _, r := range profiles {
+			records = append(records, r)
+		}
+		return a.printRecords(records)
+	}
+	if len(profiles) == 0 {
+		_, _ = fmt.Fprintln(a.Out, "No matching profiles.")
+		return nil
+	}
+	rows := [][]string{{"PROFILE", "ACCOUNT", "ROLE", "CREDENTIALS", "MFA", "REGION"}}
+	for _, r := range profiles {
+		rows = append(rows, r.row())
+	}
+	writeColumns(a.Out, rows)
+	return nil
 }
 
 type settingRecord struct {
@@ -109,7 +120,7 @@ func (a *App) showCommand() *cobra.Command {
 		Use:               "show <profile>",
 		Short:             "Show a profile's effective settings and where they come from",
 		Args:              cobra.ExactArgs(1),
-		ValidArgsFunction: a.completeProfiles,
+		ValidArgsFunction: a.completeProfiles(),
 		RunE: func(_ *cobra.Command, args []string) error {
 			v, err := a.load()
 			if err != nil {

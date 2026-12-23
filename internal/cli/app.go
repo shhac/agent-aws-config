@@ -35,8 +35,6 @@ type App struct {
 	Out, Err io.Writer
 	Home     string
 	Version  string
-	// Terminal is whether a person is reading the output.
-	Terminal bool
 
 	globals libcli.Globals
 }
@@ -57,7 +55,6 @@ func New(version string) *App {
 		Err:      os.Stderr,
 		Home:     home,
 		Version:  version,
-		Terminal: isTerminal(os.Stdout),
 	}
 }
 
@@ -70,11 +67,6 @@ func awsPath(variable, home, name string) string {
 		return filepath.Join(home, rest)
 	}
 	return path
-}
-
-func isTerminal(f *os.File) bool {
-	info, err := f.Stat()
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
 
 // errFindings makes the exit code 1 when the report itself said why.
@@ -118,7 +110,8 @@ func (a *App) root() *cobra.Command {
 	})
 	libcli.AllowFormats(root, formatTable)
 	flags := root.PersistentFlags()
-	flags.Lookup("format").Usage = "Output format: table, json, jsonl or yaml (default: table at a terminal, otherwise jsonl)"
+	flags.Lookup("format").Usage = "Output format: jsonl, json, yaml or table (default: jsonl)"
+	_ = root.RegisterFlagCompletionFunc("format", cobra.FixedCompletions([]string{"jsonl", "json", "yaml", formatTable}, cobra.ShellCompDirectiveNoFileComp))
 	// Nothing here makes a request or has a debug log.
 	_ = flags.MarkHidden("timeout")
 	_ = flags.MarkHidden("debug")
@@ -130,12 +123,7 @@ func (a *App) root() *cobra.Command {
 	return root
 }
 
-func (a *App) table() bool {
-	if a.globals.Format == "" {
-		return a.Terminal
-	}
-	return a.globals.Format == formatTable
-}
+func (a *App) table() bool { return a.globals.Format == formatTable }
 
 func (a *App) format() output.Format {
 	f, err := output.ResolveFormat(a.globals.Format, output.FormatNDJSON)
@@ -181,14 +169,6 @@ func (v view) accountName(id string) string {
 		}
 	}
 	return id
-}
-
-func (a *App) completeProfiles(_ *cobra.Command, args []string, _ string) ([]string, cobra.ShellCompDirective) {
-	v, err := a.load()
-	if err != nil || len(args) > 0 {
-		return nil, cobra.ShellCompDirectiveNoFileComp
-	}
-	return profile.Names(v.set.All()), cobra.ShellCompDirectiveNoFileComp
 }
 
 // tilde shortens a path in the home directory for display.

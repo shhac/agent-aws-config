@@ -54,9 +54,10 @@ func (a *App) accountsCommand() *cobra.Command {
 func (a *App) accountsNameCommand() *cobra.Command {
 	var clear bool
 	cmd := &cobra.Command{
-		Use:   "name <account> [<name>]",
-		Short: "Choose an account's name",
-		Args:  cobra.RangeArgs(1, 2),
+		Use:               "name <account> [<name>]",
+		Short:             "Choose an account's name",
+		Args:              cobra.RangeArgs(1, 2),
+		ValidArgsFunction: a.completeAccounts(),
 		RunE: func(_ *cobra.Command, args []string) error {
 			if clear == (len(args) == 2) {
 				return output.New("give either a name or --clear", output.FixableByAgent)

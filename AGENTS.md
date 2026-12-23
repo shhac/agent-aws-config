@@ -25,7 +25,7 @@ Each package depends only on those above it.
 ## Verify
 
 ```sh
-make build && go vet ./... && make test && make lint
+make build && go vet -tags=integration ./... && make test && make lint
 make test-integration   # needs aws and aws-vault; uses throwaway files only
 ```
 

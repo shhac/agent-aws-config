@@ -24,9 +24,9 @@ type gridGroup struct {
 
 // gridGroups arranges role profiles by login, then role, then account ID, each
 // in the order the files first mention it.
-func gridGroups(set *profile.Set) []*gridGroup {
+func gridGroups(profiles []*profile.Profile) []*gridGroup {
 	var groups []*gridGroup
-	for _, p := range set.All() {
+	for _, p := range profiles {
 		role, ok := p.Role()
 		if !ok {
 			continue
@@ -63,32 +63,45 @@ func (a *App) gridCommand() *cobra.Command {
 		Use:   "grid",
 		Short: "Show which account and role combinations have a profile",
 		Args:  cobra.NoArgs,
-		RunE: func(*cobra.Command, []string) error {
-			v, err := a.load()
-			if err != nil {
-				return err
-			}
-			groups := gridGroups(v.set)
-			if a.table() {
-				a.printGrid(v, groups)
-				return nil
-			}
-			records := []any{}
-			for _, g := range groups {
-				for _, row := range g.rows {
-					for _, account := range v.accounts {
-						records = append(records, gridRecord{g.login, row.role, account.Name, account.ID, append([]string{}, row.cells[account.ID]...)})
-					}
-				}
-			}
-			return a.printRecords(records)
-		},
+	}
+	// Accounts are filtered apart from the rows, so that a role with no profile in
+	// the chosen account still shows up as a gap.
+	rows, columns := a.addFilter(cmd, byLogin, byRole), a.addFilter(cmd, byAccount)
+	cmd.RunE = func(*cobra.Command, []string) error {
+		v, err := a.load()
+		if err != nil {
+			return err
+		}
+		if err := slices.Concat(rows, columns).check(v.records()); err != nil {
+			return err
+		}
+		groups := gridGroups(slices.DeleteFunc(v.set.All(), func(p *profile.Profile) bool { return !rows.matches(v.record(p)) }))
+		accounts := slices.DeleteFunc(v.accounts, func(x profile.Account) bool {
+			return !columns.matches(profileRecord{Account: x.Name, AccountID: x.ID})
+		})
+		if a.table() {
+			a.printGrid(accounts, groups)
+			return nil
+		}
+		return a.printRecords(gridRecords(accounts, groups))
 	}
 	cmd.AddCommand(a.gridAddCommand())
 	return cmd
 }
 
-func (a *App) printGrid(v view, groups []*gridGroup) {
+func gridRecords(accounts []profile.Account, groups []*gridGroup) []any {
+	records := []any{}
+	for _, g := range groups {
+		for _, row := range g.rows {
+			for _, account := range accounts {
+				records = append(records, gridRecord{g.login, row.role, account.Name, account.ID, append([]string{}, row.cells[account.ID]...)})
+			}
+		}
+	}
+	return records
+}
+
+func (a *App) printGrid(accounts []profile.Account, groups []*gridGroup) {
 	if len(groups) == 0 {
 		_, _ = fmt.Fprintln(a.Out, "No profiles with a role.")
 		return
@@ -101,7 +114,7 @@ func (a *App) printGrid(v view, groups []*gridGroup) {
 		}
 	}
 	header := strings.Repeat(" ", label)
-	for _, account := range v.accounts {
+	for _, account := range accounts {
 		header += pad(account.Name, utf8.RuneCountInString(account.Name)+gap)
 	}
 	_, _ = fmt.Fprintln(a.Out, strings.TrimRight(header, " "))
@@ -109,7 +122,7 @@ func (a *App) printGrid(v view, groups []*gridGroup) {
 		_, _ = fmt.Fprintln(a.Out, g.login)
 		for _, row := range g.rows {
 			line := pad(strings.Repeat(" ", indent)+row.role, label)
-			for _, account := range v.accounts {
+			for _, account := range accounts {
 				mark := "·"
 				if len(row.cells[account.ID]) > 0 {
 					mark = "✓"
@@ -143,6 +156,10 @@ func (a *App) gridAddCommand() *cobra.Command {
 	flags.StringVar(&request.Name, "name", "", "Pattern for new names, using {account}, {role} and {login}")
 	flags.StringVar(&request.Region, "region", "", "Region (default: the one similar profiles use)")
 	addApplyFlag(cmd, &apply)
+	a.completeFlag(cmd, "role", byRole)
+	a.completeFlag(cmd, "accounts", byAccount)
+	a.completeFlag(cmd, "login", byLogin)
+	a.completeFlag(cmd, "region", byRegion)
 	for _, name := range []string{"role", "accounts", "login"} {
 		_ = cmd.MarkFlagRequired(name)
 	}

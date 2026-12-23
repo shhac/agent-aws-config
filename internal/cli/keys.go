@@ -18,7 +18,7 @@ func (a *App) keysCommand() *cobra.Command {
 		Use:               "import <login>",
 		Short:             "Move a login's plaintext keys into aws-vault",
 		Args:              cobra.ExactArgs(1),
-		ValidArgsFunction: a.completeProfiles,
+		ValidArgsFunction: a.completeProfiles(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return a.importKeys(cmd.Context(), args[0], apply, replace)
 		},

@@ -27,8 +27,8 @@ Go 1.26+ and `make build`.
 ## Quick start
 
 ```bash
-agent-aws-config grid                    # what you have
-agent-aws-config doctor                  # what's wrong with it
+agent-aws-config grid --format table     # what you have
+agent-aws-config doctor --format table   # what's wrong with it
 agent-aws-config doctor --fix            # preview the safe fixes
 agent-aws-config doctor --fix --apply    # make them
 ```
@@ -37,7 +37,7 @@ agent-aws-config doctor --fix --apply    # make them
 
 | Command | What it does |
 |---|---|
-| `agent-aws-config list` | List profiles, filtered by login, account or role |
+| `agent-aws-config list` | List profiles, filtered by login, account, role, region or credentials |
 | `agent-aws-config show <profile>` | Show a profile's effective settings, which file each came from, and its role chain |
 | `agent-aws-config doctor [--fix]` | Find duplicates, loose permissions, plaintext keys and broken chains |
 | `agent-aws-config grid` | Show which account × role combinations have a profile |
@@ -55,9 +55,13 @@ an example of every command's output, and the reasons behind the design.
 
 ## Output
 
-At a terminal you get tables and diffs. Piped or captured, you get JSON lines, with
-errors as `{"error", "fixable_by", "hint"}` on stderr. `--format table`, `json`,
-`jsonl` or `yaml` overrides either.
+JSON lines, with errors as `{"error", "fixable_by", "hint"}` on stderr.
+`--format table` gives tables and diffs instead, and `json` and `yaml` work too.
+To get tables whenever you use it yourself:
+
+```bash
+alias awsp='agent-aws-config --format table'
+```
 
 ## For AI agents
 

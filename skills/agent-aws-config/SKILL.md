@@ -14,8 +14,8 @@ allowed-tools: Bash(agent-aws-config *) Read Grep Glob
 
 # Managing AWS profiles with `agent-aws-config`
 
-`agent-aws-config` is a CLI on `$PATH`. When you run it, output is one JSON record
-per line. Errors are one JSON line on stderr,
+`agent-aws-config` is a CLI on `$PATH`. Output is one JSON record per line, or
+tables and diffs with `--format table` when a person will read it. Errors are one JSON line on stderr,
 `{"error", "fixable_by", "hint"}`, with exit code 1. `fixable_by: agent` means
 correct your input; `human` means ask the person; `retry` means run it again.
 
@@ -49,12 +49,16 @@ A **login** is a profile that others name as `source_profile`. In `grid`, an emp
 ## Finding and explaining profiles
 
 ```bash
-agent-aws-config list --account prod --role ReadOnlyRole
+agent-aws-config list --account prod,staging --role ReadOnlyRole
+agent-aws-config list --credentials static-keys
 agent-aws-config show acme-prod
 agent-aws-config accounts
 ```
 
-- `--account` takes a name or a 12-digit ID. Names are inferred from profile names.
+- `--account` takes names or 12-digit IDs. Names are inferred from profile names.
+- `list` filters: `--login`, `--account`, `--role`, `--region`, `--credentials`.
+  Commas mean "or", and different flags must all match. `grid` takes the first
+  three. A value that no profile has is an error whose `hint` lists the valid ones.
 - `show` gives each effective setting and the file it came from. `overrides` is a
   losing value from `config`: when both files set something, `credentials` wins.
 - `chain` reads from the login to the role, for example

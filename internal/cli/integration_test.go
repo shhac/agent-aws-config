@@ -74,7 +74,7 @@ func TestProfilesResolveAsTheAWSCLIResolvesThem(t *testing.T) {
 	s := newSandbox(t)
 	s.useRealTools()
 	s.write("config", s.read("config")+awkward)
-	v, err := s.app(true).load()
+	v, err := s.app().load()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestImportedKeysStillReachTheAWSCLI(t *testing.T) {
 	s.useRealTools()
 	real := func(args ...string) {
 		t.Helper()
-		app := s.app(true)
+		app := s.app()
 		app.Vault = vault.New()
 		if code := app.Run(args); code != 0 {
 			t.Fatalf("%v: %s", args, s.err.String())

@@ -93,7 +93,7 @@ func (s *sandbox) fakeVault(_ context.Context, env []string, args ...string) (st
 	return "", errors.New("unexpected aws-vault " + args[0])
 }
 
-func (s *sandbox) app(terminal bool) *App {
+func (s *sandbox) app() *App {
 	s.out.Reset()
 	s.err.Reset()
 	state := filepath.Join(s.home, ".local", "state", appName)
@@ -104,15 +104,22 @@ func (s *sandbox) app(terminal bool) *App {
 		},
 		Settings: settings.File{Dir: filepath.Join(s.home, ".config", appName)},
 		Vault:    vault.Vault{Run: s.fakeVault},
-		Out:      &s.out, Err: &s.err, Home: s.home, Version: "test", Terminal: terminal,
+		Out:      &s.out, Err: &s.err, Home: s.home, Version: "test",
 	}
 }
 
-// run executes a command as a person would see it and returns everything
-// printed.
-func (s *sandbox) run(args ...string) (string, int) {
-	code := s.app(true).Run(args)
+// exec runs a command and returns everything printed.
+func (s *sandbox) exec(args ...string) (string, int) {
+	code := s.app().Run(args)
 	return s.out.String() + s.err.String(), code
+}
+
+// run is exec with the output a person would ask for.
+func (s *sandbox) run(args ...string) (string, int) {
+	if !slices.Contains(args, "--format") && !slices.Contains(args, "-f") {
+		args = append(slices.Clone(args), "--format", "table")
+	}
+	return s.exec(args...)
 }
 
 func (s *sandbox) mustRun(args ...string) string {
@@ -145,7 +152,7 @@ func TestDesignDocExamples(t *testing.T) {
 				for i, w := range words {
 					args[i] = w.Text
 				}
-				got, _ := s.run(args...)
+				got, _ := s.exec(args...)
 				if strings.TrimSpace(want) == "" {
 					return
 				}
@@ -205,16 +212,19 @@ func TestPreviewsWriteNothing(t *testing.T) {
 	}
 }
 
-func TestPipedOutputIsJSONLines(t *testing.T) {
+func TestJSONLinesAreTheDefault(t *testing.T) {
 	s := newSandbox(t)
-	if code := s.app(false).Run([]string{"list", "--account", "prod"}); code != 0 {
+	if code := s.app().Run([]string{"list", "--account", "prod"}); code != 0 {
 		t.Fatal(s.err.String())
 	}
 	lines := strings.Split(strings.TrimSpace(s.out.String()), "\n")
 	if len(lines) != 2 || !strings.HasPrefix(lines[0], `{"profile":"acme-prod",`) {
 		t.Errorf("got %q", lines)
 	}
-	if code := s.app(false).Run([]string{"show", "nope"}); code != 1 || !strings.Contains(s.err.String(), `"fixable_by":"agent"`) {
+	if text, _ := s.exec("rename", "acme", "other"); !strings.HasPrefix(text, `{"applied":false,`) {
+		t.Errorf("got %s", text)
+	}
+	if code := s.app().Run([]string{"show", "nope"}); code != 1 || !strings.Contains(s.err.String(), `"fixable_by":"agent"`) {
 		t.Errorf("exit %d, stderr %q", code, s.err.String())
 	}
 }

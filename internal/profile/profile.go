@@ -245,6 +245,9 @@ const (
 	FromNothing     Source = "none found"
 )
 
+// Sources lists every value Source can return.
+var Sources = []Source{FromProfile, FromEnvironment, FromWebIdentity, FromSSO, FromKeys, FromLogin, FromVault, FromProcess, FromNothing}
+
 // Source follows the AWS CLI's order of preference.
 func (p *Profile) Source() Source {
 	keys, hasKeys := p.Lookup(AccessKeyID)

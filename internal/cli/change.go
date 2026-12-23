@@ -123,7 +123,7 @@ func (a *App) renameCommand() *cobra.Command {
 		Use:               "rename <old> <new>",
 		Short:             "Rename a profile and everything that refers to it",
 		Args:              cobra.ExactArgs(2),
-		ValidArgsFunction: a.completeProfiles,
+		ValidArgsFunction: a.completeProfiles(),
 		RunE: func(_ *cobra.Command, args []string) error {
 			return a.change(apply, func(v view) (edit.Plan, error) {
 				return edit.Rename(v.snapshot.Files(), args[0], args[1])
@@ -141,7 +141,7 @@ func (a *App) removeCommand() *cobra.Command {
 		Use:               "rm <profile>",
 		Short:             "Remove a profile",
 		Args:              cobra.ExactArgs(1),
-		ValidArgsFunction: a.completeProfiles,
+		ValidArgsFunction: a.completeProfiles(),
 		RunE: func(_ *cobra.Command, args []string) error {
 			return a.change(apply, func(v view) (edit.Plan, error) {
 				return edit.Remove(v.snapshot.Files(), args[0], options)
@@ -150,6 +150,7 @@ func (a *App) removeCommand() *cobra.Command {
 	}
 	cmd.Flags().BoolVar(&options.Cascade, "cascade", false, "Also remove every profile that depends on it")
 	cmd.Flags().StringVar(&options.Repoint, "repoint", "", "Move profiles that depend on it to this login")
+	_ = cmd.RegisterFlagCompletionFunc("repoint", a.completeWith(profileNames))
 	cmd.MarkFlagsMutuallyExclusive("cascade", "repoint")
 	addApplyFlag(cmd, &apply)
 	return cmd
@@ -164,7 +165,7 @@ func (a *App) loginCommand() *cobra.Command {
 		Use:               "replace <login>",
 		Short:             "Move a login and its dependents to a new MFA device",
 		Args:              cobra.ExactArgs(1),
-		ValidArgsFunction: a.completeProfiles,
+		ValidArgsFunction: a.completeProfiles(),
 		RunE: func(_ *cobra.Command, args []string) error {
 			return a.change(apply, func(v view) (edit.Plan, error) {
 				return edit.ReplaceMFA(v.snapshot.Files(), args[0], serial, from)
